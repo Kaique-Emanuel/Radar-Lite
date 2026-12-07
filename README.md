@@ -1,0 +1,142 @@
+# Radar Lite
+
+Monitor de licitações públicas que roda no próprio computador. Ele consulta a API do
+[PNCP](https://pncp.gov.br) (Portal Nacional de Contratações Públicas), guarda o que
+encontra num banco SQLite local e avisa no **Telegram** quando surge uma contratação
+com as palavras que você cadastrou.
+
+Pensado para quem acompanha pregões e não quer ficar abrindo portais várias vezes ao dia.
+
+![Tela principal](docs/img/principal-escuro.png)
+
+## O que faz
+
+- **Coleta** as contratações com propostas abertas e, a cada verificação, as novas publicações.
+- **Interesses:** você cadastra termos (ex.: `mouse`, `escavadeira`), com estado e valor
+  mínimo opcionais. Quando uma licitação nova casa com um termo, o aviso chega no Telegram.
+  Também dá para pedir o aviso das que já estavam abertas (até 15 por verificação).
+- **Meus pregões:** o botão "Vou participar" registra a sessão e o Radar avisa no Telegram
+  antes dela (dois lembretes configuráveis, por exemplo 1 dia e 30 minutos antes).
+- **Busca configurável:** estado, modalidade e intervalo de verificação, tudo pela interface.
+- **Atualizar agora:** botão que roda a verificação na hora.
+- **Dados onde você quiser:** a pasta do banco é escolhida na interface, inclusive num
+  pendrive, com opção de mover os dados existentes.
+- **Tema claro e escuro.**
+- **Limpeza automática:** licitações encerradas são apagadas, exceto as que já geraram aviso
+  ou que estão em "Meus pregões".
+
+| Meus interesses | Meus pregões |
+| --- | --- |
+| ![Meus interesses](docs/img/interesses.png) | ![Meus pregões](docs/img/pregoes.png) |
+
+| Configurações | Tema claro |
+| --- | --- |
+| ![Configurações](docs/img/configuracoes.png) | ![Tema claro](docs/img/principal-claro.png) |
+
+## Como funciona
+
+```
+agendador (APScheduler)
+   └─ ciclo a cada N horas
+        1. envia avisos pendentes no Telegram
+        2. coleta novas publicações do PNCP e grava no SQLite
+        3. remove licitações encerradas
+        4. casa as novas com os interesses e avisa
+```
+
+Na primeira busca, o Radar carrega as contratações com propostas abertas (janela de 180 dias)
+**sem gerar avisos**, para não inundar o Telegram. Depois disso, só o que for publicado
+a partir dali dispara alerta.
+
+## Stack
+
+Python 3.12 · FastAPI · Uvicorn · SQLAlchemy (SQLite) · APScheduler · httpx · Jinja2 ·
+HTML, CSS e JavaScript puros (sem framework) · PyInstaller (empacotamento para Windows)
+
+## Como rodar (desenvolvimento)
+
+Requisitos: Python 3.12 e Git.
+
+**Linux / macOS**
+
+```bash
+git clone https://github.com/Kaique-Emanuel/Radar-Lite.git
+cd Radar-Lite
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python radar.py
+```
+
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/Kaique-Emanuel/Radar-Lite.git
+cd Radar-Lite
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python radar.py
+```
+
+O programa abre o navegador em `http://localhost:8765`.
+
+## Configurando o Telegram
+
+1. No Telegram, converse com o [@BotFather](https://t.me/BotFather), envie `/newbot` e
+   copie o token do seu bot.
+2. No Radar, abra **Configurações → Telegram** e cole o token.
+3. Abra o link (ou leia o QR code) mostrado na tela, toque em **Iniciar** no Telegram e
+   clique em **Já toquei em Iniciar**.
+4. Use **Enviar mensagem de teste** para confirmar.
+5. Em **Configurações → Busca**, escolha estado e modalidade e salve. Em **Meus interesses**,
+   cadastre os termos.
+
+## Estrutura
+
+```
+radar.py                ponto de entrada (servidor local, ícone na bandeja)
+radar.spec              configuração do PyInstaller
+app/
+  main.py               aplicação FastAPI e agendador
+  config.py             caminhos e localização do banco
+  core/                 PNCP, coleta, casamento de interesses, Telegram, lembretes
+  storage/              modelos SQLAlchemy e acesso ao banco
+  web/                  rotas, templates Jinja2 e arquivos estáticos
+```
+
+## Segurança e privacidade
+
+- O servidor atende só em `localhost`: requisições com `Host` diferente são recusadas, e
+  requisições que alteram dados exigem `Origin`/`Referer` da própria aplicação (proteção
+  contra CSRF).
+- Nada é enviado a terceiros além das consultas à API pública do PNCP e das mensagens ao
+  seu bot no Telegram.
+- **Atenção:** o token do bot fica guardado em texto puro no arquivo do banco SQLite.
+  Trate esse arquivo como sensível e, se ele vazar, revogue o token com `/revoke` no BotFather.
+
+## Limitações conhecidas
+
+- Roda localmente: só verifica licitações enquanto o computador está ligado e o programa aberto.
+- Hoje a busca aceita **uma** modalidade por vez (pregão eletrônico ou credenciamento).
+- Sem suíte de testes automatizados; a verificação é feita por scripts manuais.
+- O empacotamento para `.exe` está configurado (`radar.spec`), mas ainda não há release publicada.
+
+## Em desenvolvimento
+
+- [ ] Cadastro inicial no primeiro uso, com seleção de várias modalidades (pregão eletrônico e dispensa)
+- [ ] Apagar do banco os dados de modalidades desmarcadas
+- [ ] Barra de progresso na busca, com quantidade coletada e tempo estimado
+- [ ] Releases no GitHub e atualização automática do programa
+- [ ] Testes automatizados
+
+## Créditos
+
+A ideia parte do projeto open source
+[Radar-de-Licitacoes](https://github.com/HenriqueLopes741/Radar-de-Licitacoes)
+(Python, Airflow, Postgres e API do PNCP). O Radar Lite é uma versão própria, mais leve
+(sem Airflow nem Postgres) e com interface web, pensada para rodar num computador comum.
+
+## Licença
+
+MIT. Veja o arquivo `LICENSE`.
