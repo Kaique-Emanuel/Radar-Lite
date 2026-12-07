@@ -94,16 +94,6 @@
             {% endfor %}
           </select>
         </div>
-        <div class="opcoes-modalidades">
-          <span class="rotulo">Modalidades</span>
-          {% for valor, nome in c.modalidades.items() %}
-            <label>
-              <input type="checkbox" name="modalidades" value="{{ valor }}"
-                     {{ 'checked' if valor in c.modalidades_selecionadas }}>
-              {{ nome }}
-            </label>
-          {% endfor %}
-        </div>
         <div>
           <label for="configIntervalo" class="rotulo">Verificar a cada</label>
           <select id="configIntervalo" name="intervalo" class="campo">
@@ -112,6 +102,15 @@
             {% endfor %}
           </select>
         </div>
+        {% with
+          titulo="Modalidades",
+          titulo_id="configModalidadesTitulo",
+          campo="modalidades",
+          modalidades=c.modalidades,
+          selecionadas=c.modalidades_selecionadas
+        %}
+          {% include "_grupo_modalidades.html" %}
+        {% endwith %}
         <button class="btn btn--primario" type="submit">Salvar</button>
       </form>
       <p class="ajuda">Mudar o estado ou o tipo recarrega as licitações em segundo plano.</p>

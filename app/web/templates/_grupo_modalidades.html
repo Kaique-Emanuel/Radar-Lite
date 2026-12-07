@@ -1,0 +1,12 @@
+<div class="grupo-checks" role="group" aria-labelledby="{{ titulo_id }}">
+  <span id="{{ titulo_id }}" class="rotulo">{{ titulo }}</span>
+  <div class="grupo-checks__opcoes">
+    {% for valor, nome in modalidades.items() %}
+      <label class="check">
+        <input class="check__input" type="checkbox" name="{{ campo }}"
+               value="{{ valor }}" {{ 'checked' if valor in selecionadas }}>
+        <span>{{ nome }}</span>
+      </label>
+    {% endfor %}
+  </div>
+</div>

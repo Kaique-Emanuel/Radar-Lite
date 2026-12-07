@@ -988,7 +988,7 @@ h2:has(+ .linha),
   background: var(--cor-campo);
 }
 
-.modal input[type="checkbox"] {
+#modal-interesses input[type="checkbox"] {
   width: 16px;
   height: 16px;
   margin-right: 6px;
@@ -1003,16 +1003,72 @@ h2:has(+ .linha),
   min-width: 140px;
 }
 
-.opcoes-modalidades {
+#modal-config form[action="/config/busca"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+#modal-config form[action="/config/busca"] > button {
   grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.grupo-checks {
+  grid-column: 1 / -1;
+  min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio);
   background: var(--cor-campo);
 }
 
-.opcoes-modalidades label {
-  display: block;
+.grupo-checks__opcoes {
+  display: grid;
+  gap: 6px;
+}
+
+.check {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-card);
+  color: var(--cor-texto);
+  cursor: pointer;
+}
+
+.check:hover {
+  border-color: var(--cor-linha-azul);
+}
+
+.check__input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--cor-primaria);
+  cursor: pointer;
+}
+
+.check__input:focus-visible {
+  outline: 3px solid #86b7fe;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (max-width: 420px) {
+  #modal-config form[action="/config/busca"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #modal-config form[action="/config/busca"] > button {
+    justify-self: stretch;
+  }
 }
 
 /* Tabela de interesses com moldura e selo azul nos contadores */
