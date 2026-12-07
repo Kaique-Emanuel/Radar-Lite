@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.coleta import carga_inicial, coletar_novas, limpar_encerradas
 from app.core.matcher import avisos_pendentes, marcar_notificada
+from app.core.modalidades import ler_modalidades
 from app.core.telegram import TelegramError, enviar, formatar_aviso
 from app.storage import config_db
 from app.storage.models import Interesse, Licitacao
@@ -52,7 +53,7 @@ def _enviar(fabrica: sessionmaker, token: str | None, chat_id: str | None,
 
 
 def _ciclo(fabrica: sessionmaker) -> dict:
-    modalidade = int(config_db.ler(fabrica, "modalidade", "6"))
+    modalidades = ler_modalidades(fabrica)
     uf = config_db.ler(fabrica, "uf") or None
     token = config_db.ler(fabrica, "telegram_token")
     chat_id = config_db.ler(fabrica, "telegram_chat_id")
@@ -64,7 +65,7 @@ def _ciclo(fabrica: sessionmaker) -> dict:
 
     _progresso(etapa="coletando")
     coleta = coletar_novas(
-        fabrica, modalidade, uf, limite_ate=time.monotonic() + PRAZO_COLETA,
+        fabrica, modalidades, uf, limite_ate=time.monotonic() + PRAZO_COLETA,
         ao_progresso=lambda dia, pagina, total: _progresso(
             etapa="coletando", dia=dia.strftime("%d/%m"), pagina=pagina, total=total,
         ),
@@ -118,9 +119,36 @@ def carregar_base(fabrica: sessionmaker) -> None:
     with TRAVA:
         config_db.gravar(fabrica, "carga_status", "rodando")
         try:
-            modalidade = config_db.ler(fabrica, "modalidade", "6")
+            modalidades = ler_modalidades(fabrica)
+            modalidades_carregadas = config_db.ler(fabrica, "carga_modalidades")
             uf = config_db.ler(fabrica, "uf")
-            carga_inicial(fabrica, int(modalidade), uf or None)
+            uf_carga = config_db.ler(fabrica, "carga_uf")
+            mesma_uf = uf_carga is None or uf_carga == (uf or "")
+            if not mesma_uf:
+                carregadas = []
+            elif modalidades_carregadas:
+                carregadas = ler_modalidades(fabrica, modalidades_carregadas)
+            elif config_db.ler(fabrica, "carga_feita") == "1":
+                carregadas = ler_modalidades(
+                    fabrica, config_db.ler(fabrica, "modalidade", "6"),
+                )
+            else:
+                carregadas = []
+            faltantes = [modalidade for modalidade in modalidades
+                         if modalidade not in carregadas]
+            for modalidade in faltantes:
+                carga_inicial(fabrica, [modalidade], uf or None)
+                carregadas.append(modalidade)
+                config_db.gravar(
+                    fabrica, "carga_modalidades",
+                    ",".join(str(item) for item in carregadas),
+                )
+                config_db.gravar(fabrica, "carga_uf", uf or "")
+            config_db.gravar(
+                fabrica, "carga_modalidades",
+                ",".join(str(modalidade) for modalidade in carregadas),
+            )
+            config_db.gravar(fabrica, "carga_uf", uf or "")
             config_db.gravar(fabrica, "carga_feita", "1")
             config_db.gravar(fabrica, "carga_status", "ok")
         except Exception:

@@ -17,7 +17,7 @@ Pensado para quem acompanha pregões e não quer ficar abrindo portais várias v
   Também dá para pedir o aviso das que já estavam abertas (até 15 por verificação).
 - **Meus pregões:** o botão "Vou participar" registra a sessão e o Radar avisa no Telegram
   antes dela (dois lembretes configuráveis, por exemplo 1 dia e 30 minutos antes).
-- **Busca configurável:** estado, modalidade e intervalo de verificação, tudo pela interface.
+- **Busca configurável:** estado, várias modalidades e intervalo de verificação, tudo pela interface.
 - **Atualizar agora:** botão que roda a verificação na hora.
 - **Dados onde você quiser:** a pasta do banco é escolhida na interface, inclusive num
   pendrive, com opção de mover os dados existentes.
@@ -93,8 +93,12 @@ O programa abre o navegador em `http://localhost:8765`.
 3. Abra o link (ou leia o QR code) mostrado na tela, toque em **Iniciar** no Telegram e
    clique em **Já toquei em Iniciar**.
 4. Use **Enviar mensagem de teste** para confirmar.
-5. Em **Configurações → Busca**, escolha estado e modalidade e salve. Em **Meus interesses**,
+5. Em **Configurações → Busca**, escolha estado e uma ou mais modalidades e salve. Em **Meus interesses**,
    cadastre os termos.
+
+Ao atualizar uma instalação antiga, o Radar cria uma cópia `radar.db.bak-0` antes da primeira
+migração do banco. As modalidades selecionadas ficam salvas na configuração; acrescentar uma
+modalidade carrega apenas os dados que ainda não foram carregados para o estado atual.
 
 ## Estrutura
 
@@ -122,17 +126,19 @@ app/
 ## Limitações conhecidas
 
 - Roda localmente: só verifica licitações enquanto o computador está ligado e o programa aberto.
-- Hoje a busca aceita **uma** modalidade por vez (pregão eletrônico ou credenciamento).
-- Sem suíte de testes automatizados; a verificação é feita por scripts manuais.
+- A atualização automática ainda não está disponível.
 - O empacotamento para `.exe` está configurado (`radar.spec`), mas ainda não há release publicada.
 
 ## Em desenvolvimento
 
-- [ ] Cadastro inicial no primeiro uso, com seleção de várias modalidades (pregão eletrônico e dispensa)
+- [ ] Cadastro inicial no primeiro uso
 - [ ] Apagar do banco os dados de modalidades desmarcadas
 - [ ] Barra de progresso na busca, com quantidade coletada e tempo estimado
 - [ ] Releases no GitHub e atualização automática do programa
-- [ ] Testes automatizados
+- [x] Versão exibida na interface e endpoint de saúde
+- [x] Migrações versionadas e backup do banco antes de atualizar o schema
+- [x] Seleção de múltiplas modalidades e carga incremental sem repetir modalidades já carregadas
+- [x] Testes automatizados para as regras da Fase 1
 
 ## Licença
 

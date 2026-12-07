@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.config import BANCO_PADRAO, gravar_caminho
 from app.core.ciclo import TRAVA, carregar_base
+from app.core.modalidades import MODALIDADES, ler_modalidades
 from app.core.telegram import (
     TelegramError,
     enviar,
@@ -26,12 +27,12 @@ from app.core.telegram import (
 from app.estado import Fabrica
 from app.storage import config_db
 from app.web.rotas import UFS, modelos
+from app.versao import VERSION
 
 log = logging.getLogger("radar")
 
 router = APIRouter(prefix="/config")
 
-MODALIDADES = {"6": "Pregão eletrônico", "12": "Credenciamento"}
 INTERVALOS = {
     "1": "1 hora",
     "2": "2 horas",
@@ -112,6 +113,9 @@ def contexto_config() -> dict:
         "link": link,
         "qr": qr_data_uri(link) if link else None,
         "uf": config_db.ler(Fabrica, "uf", ""),
+        "modalidades_selecionadas": [
+            str(modalidade) for modalidade in ler_modalidades(Fabrica)
+        ],
         "modalidade": config_db.ler(Fabrica, "modalidade", "6"),
         "intervalo": config_db.ler(Fabrica, "intervalo_horas", "2"),
         "lembrete_1": _lembrete_atual("lembrete_1_min", 1440),
@@ -130,6 +134,7 @@ def contexto_config() -> dict:
 
 
 modelos.env.globals["config_atual"] = contexto_config
+modelos.env.globals["versao"] = VERSION
 
 
 def _volta(chave: str) -> RedirectResponse:
@@ -285,23 +290,50 @@ def salvar_busca(
     request: Request,
     background_tasks: BackgroundTasks,
     uf: str = Form(""),
-    modalidade: str = Form("6"),
+    modalidades: list[str] = Form([]),
     intervalo: str = Form("2"),
 ):
-    if (uf and uf not in UFS) or modalidade not in MODALIDADES or intervalo not in INTERVALOS:
+    try:
+        modalidades_novas = ler_modalidades(Fabrica, ",".join(modalidades))
+    except ValueError:
+        return _volta("invalido")
+    if (uf and uf not in UFS) or intervalo not in INTERVALOS:
         return _volta("invalido")
 
     uf_anterior = config_db.ler(Fabrica, "uf", "")
-    modalidade_anterior = config_db.ler(Fabrica, "modalidade", "6")
-    mudou = uf != uf_anterior or modalidade != modalidade_anterior
+    mudou_uf = uf != uf_anterior
+    carregadas_csv = config_db.ler(Fabrica, "carga_modalidades")
+    carga_uf = config_db.ler(Fabrica, "carga_uf")
+    if carga_uf not in (None, uf_anterior):
+        carregadas = []
+    elif carregadas_csv:
+        carregadas = ler_modalidades(Fabrica, carregadas_csv)
+    elif config_db.ler(Fabrica, "carga_feita") == "1":
+        carregadas = ler_modalidades(
+            Fabrica, config_db.ler(Fabrica, "modalidade", "6"),
+        )
+    else:
+        carregadas = []
+    if mudou_uf:
+        carregadas = []
+    modalidades_novas_csv = ",".join(str(modalidade) for modalidade in modalidades_novas)
+    modalidade_compat = str(modalidades_novas[0])
+    faltantes = [modalidade for modalidade in modalidades_novas
+                 if modalidade not in carregadas]
 
     config_db.gravar(Fabrica, "uf", uf)
-    config_db.gravar(Fabrica, "modalidade", modalidade)
+    config_db.gravar(Fabrica, "modalidade", modalidade_compat)
+    config_db.gravar(Fabrica, "modalidades", modalidades_novas_csv)
+    config_db.gravar(
+        Fabrica, "carga_modalidades",
+        ",".join(str(modalidade) for modalidade in carregadas) or None,
+    )
+    config_db.gravar(Fabrica, "carga_uf", uf or "")
     config_db.gravar(Fabrica, "intervalo_horas", intervalo)
     config_db.gravar(Fabrica, "busca_definida", "1")
     request.app.state.reagendar()
 
-    precisa = mudou or config_db.ler(Fabrica, "carga_feita") != "1"
+    precisa = mudou_uf or bool(faltantes) or config_db.ler(Fabrica, "carga_feita") != "1"
     if precisa:
         config_db.gravar(Fabrica, "carga_feita", None)
         background_tasks.add_task(carregar_base, Fabrica)

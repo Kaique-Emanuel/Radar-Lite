@@ -14,7 +14,7 @@ _, Fabrica = criar_banco(caminho_banco())
 
 print("Iniciando carga inicial (SP, pregão eletrônico)...", flush=True)
 t = time.time()
-print("carga inicial gravou:", carga_inicial(Fabrica, 6, "SP"), f"({time.time() - t:.0f}s)", flush=True)
+print("carga inicial gravou:", carga_inicial(Fabrica, [6], "SP"), f"({time.time() - t:.0f}s)", flush=True)
 
 with Fabrica() as s:
     print("total no banco:", s.scalar(select(func.count()).select_from(Licitacao)), flush=True)

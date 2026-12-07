@@ -120,11 +120,15 @@ def _gravar(fabrica: sessionmaker, itens, ignorar_encerradas: bool = False,
     return novos
 
 
-def carga_inicial(fabrica: sessionmaker, modalidade: int, uf: str | None = None) -> int:
+def carga_inicial(fabrica: sessionmaker, modalidades: list[int],
+                  uf: str | None = None) -> int:
     """Grava as contratações com propostas abertas. NÃO gera notificações."""
     data_final = (date.today() + timedelta(days=JANELA_PROPOSTAS_DIAS)).strftime("%Y%m%d")
-    return len(_gravar(fabrica, buscar_propostas_abertas(modalidade, data_final, uf),
-                       visto_em=datetime(2000, 1, 1)))
+    novos = 0
+    for modalidade in modalidades:
+        itens = buscar_propostas_abertas(modalidade, data_final, uf)
+        novos += len(_gravar(fabrica, itens, visto_em=datetime(2000, 1, 1)))
+    return novos
 
 
 def coleta_incremental(fabrica: sessionmaker, modalidade: int, uf: str | None = None,
@@ -136,7 +140,7 @@ def coleta_incremental(fabrica: sessionmaker, modalidade: int, uf: str | None = 
     return _gravar(fabrica, itens, ignorar_encerradas=True)
 
 
-def coletar_novas(fabrica: sessionmaker, modalidade: int, uf: str | None = None,
+def coletar_novas(fabrica: sessionmaker, modalidades: list[int], uf: str | None = None,
                   limite_ate: float | None = None, ao_progresso=None) -> dict:
     """Coleta dias ainda não fechados, avançando apenas após concluir cada dia."""
     hoje = date.today()
@@ -153,11 +157,12 @@ def coletar_novas(fabrica: sessionmaker, modalidade: int, uf: str | None = None,
                 (lambda pagina, total: ao_progresso(dia, pagina, total))
                 if ao_progresso else None
             )
-            itens = buscar_publicacoes(
-                modalidade, dia.strftime("%Y%m%d"), dia.strftime("%Y%m%d"),
-                uf, limite_ate, ao_pagina,
-            )
-            novas += len(_gravar(fabrica, itens, ignorar_encerradas=True))
+            for modalidade in modalidades:
+                itens = buscar_publicacoes(
+                    modalidade, dia.strftime("%Y%m%d"), dia.strftime("%Y%m%d"),
+                    uf, limite_ate, ao_pagina,
+                )
+                novas += len(_gravar(fabrica, itens, ignorar_encerradas=True))
             if dia < hoje:
                 config_db.gravar(fabrica, "coleta_ate", dia.isoformat())
         except (PrazoEsgotado, PNCPError) as erro:

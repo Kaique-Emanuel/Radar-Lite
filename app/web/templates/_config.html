@@ -94,13 +94,15 @@
             {% endfor %}
           </select>
         </div>
-        <div>
-          <label for="configModalidade" class="rotulo">Modalidade</label>
-          <select id="configModalidade" name="modalidade" class="campo">
-            {% for valor, nome in c.modalidades.items() %}
-              <option value="{{ valor }}" {{ 'selected' if c.modalidade == valor }}>{{ nome }}</option>
-            {% endfor %}
-          </select>
+        <div class="opcoes-modalidades">
+          <span class="rotulo">Modalidades</span>
+          {% for valor, nome in c.modalidades.items() %}
+            <label>
+              <input type="checkbox" name="modalidades" value="{{ valor }}"
+                     {{ 'checked' if valor in c.modalidades_selecionadas }}>
+              {{ nome }}
+            </label>
+          {% endfor %}
         </div>
         <div>
           <label for="configIntervalo" class="rotulo">Verificar a cada</label>

@@ -12,6 +12,7 @@ from app.core.lembretes import enviar_lembretes
 from app.estado import Fabrica
 from app.seguranca import SegurancaMiddleware
 from app.storage import config_db
+from app.versao import VERSION
 from app.web.config_rotas import router as config_router
 from app.web.ciclo_rotas import router as ciclo_router
 from app.web.participacoes_rotas import router as participacoes_router
@@ -100,7 +101,11 @@ app.state.rodar_agora = _rodar_agora
 @app.get("/saude")
 def saude():
     job = agendador.get_job("ciclo")
-    return {"ok": True, "proxima_execucao": str(job.next_run_time) if job else None}
+    return {
+        "ok": True,
+        "versao": VERSION,
+        "proxima_execucao": str(job.next_run_time) if job else None,
+    }
 
 
 @app.post("/executar-agora")

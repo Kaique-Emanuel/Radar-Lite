@@ -988,7 +988,7 @@ h2:has(+ .linha),
   background: var(--cor-campo);
 }
 
-#modal-interesses input[type="checkbox"] {
+.modal input[type="checkbox"] {
   width: 16px;
   height: 16px;
   margin-right: 6px;
@@ -1001,6 +1001,18 @@ h2:has(+ .linha),
   grid-column: 1 / -1;
   justify-self: end;
   min-width: 140px;
+}
+
+.opcoes-modalidades {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-campo);
+}
+
+.opcoes-modalidades label {
+  display: block;
 }
 
 /* Tabela de interesses com moldura e selo azul nos contadores */
