@@ -53,7 +53,11 @@ a partir dali dispara alerta.
 Python 3.12 · FastAPI · Uvicorn · SQLAlchemy (SQLite) · APScheduler · httpx · Jinja2 ·
 HTML, CSS e JavaScript puros (sem framework) · PyInstaller (empacotamento para Windows)
 
-## Como rodar (desenvolvimento)
+## Executando a partir do código-fonte
+
+O Radar Lite ainda não tem versão pronta para baixar, então por enquanto a execução é
+pelo código-fonte. Quando as Releases com atualização automática forem publicadas, esta
+seção passa a ser só para quem quiser desenvolver.
 
 Requisitos: Python 3.12 e Git.
 
@@ -129,13 +133,6 @@ app/
 - [ ] Barra de progresso na busca, com quantidade coletada e tempo estimado
 - [ ] Releases no GitHub e atualização automática do programa
 - [ ] Testes automatizados
-
-## Créditos
-
-A ideia parte do projeto open source
-[Radar-de-Licitacoes](https://github.com/HenriqueLopes741/Radar-de-Licitacoes)
-(Python, Airflow, Postgres e API do PNCP). O Radar Lite é uma versão própria, mais leve
-(sem Airflow nem Postgres) e com interface web, pensada para rodar num computador comum.
 
 ## Licença
 
