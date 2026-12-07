@@ -1,0 +1,67 @@
+{# Diálogo para cadastrar e administrar os interesses do usuário. #}
+<dialog id="modal-interesses" class="modal" aria-labelledby="titulo-interesses">
+  <header class="modal__topo">
+    <h2 id="titulo-interesses">Meus interesses</h2>
+    <button type="button" class="modal__fechar" data-fechar-modal aria-label="Fechar">×</button>
+  </header>
+  <div class="modal__corpo">
+    <p class="texto-suave">Quando surgir uma licitação nova com essas palavras, o aviso chega no Telegram.</p>
+    {% if erro %}<div class="aviso aviso--danger">{{ erro }}</div>{% endif %}
+
+    <form method="post" action="/interesses" class="grade">
+      <div>
+        <label class="rotulo" for="novoTermo">Termo</label>
+        <input id="novoTermo" name="termo" class="campo" placeholder="Ex.: merenda escolar" required maxlength="80">
+      </div>
+      <div>
+        <label class="rotulo" for="novaUf">Estado</label>
+        <select id="novaUf" name="uf" class="campo">
+          <option value="">Todos os estados</option>
+          {% for uf in ufs %}<option>{{ uf }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="rotulo" for="valorMinimo">Valor mínimo</label>
+        <input id="valorMinimo" name="valor_minimo" class="campo" placeholder="Opcional">
+      </div>
+      <div>
+        <label><input type="checkbox" name="avisar_abertas"> Avisar também as que já estão abertas</label>
+        <p class="ajuda">Se marcado, o Telegram recebe também as que já existem (até 15 por verificação). Desmarcado, só as novas.</p>
+      </div>
+      <button class="btn btn--primario" type="submit">Adicionar</button>
+    </form>
+
+    {% if itens %}
+      <div class="tabela-rolavel">
+        <table class="tabela">
+          <thead><tr><th>Termo</th><th>Estado</th><th>Abertas</th><th>Ações</th></tr></thead>
+          <tbody>
+          {% for i, abertas in itens %}
+            <tr>
+              <td>
+                {{ i.termo }}
+                {% if i.valor_minimo %}<div class="texto-pequeno texto-suave">mín. {{ i.valor_minimo | real }}</div>{% endif %}
+                {% if not i.ativo %}<span class="selo selo--pausado">pausado</span>{% endif %}
+              </td>
+              <td>{{ i.uf or 'Todos' }}</td>
+              <td>{% if i.ativo %}<a href="/?interesse={{ i.id }}">{{ abertas }}</a>{% else %}-{% endif %}</td>
+              <td>
+                <div class="linha">
+                  <form method="post" action="/interesses/{{ i.id }}/alternar">
+                    <button class="btn btn--secundario btn--pequeno">{{ 'Pausar' if i.ativo else 'Ativar' }}</button>
+                  </form>
+                  <form method="post" action="/interesses/{{ i.id }}/excluir" data-confirmar="Excluir este interesse?">
+                    <button class="btn btn--perigo btn--pequeno">Excluir</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="aviso aviso--info">Nenhum interesse cadastrado ainda.</div>
+    {% endif %}
+  </div>
+</dialog>

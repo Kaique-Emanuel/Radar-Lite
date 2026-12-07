@@ -1,0 +1,21 @@
+{# Diálogo para registrar a sessão de um pregão em que o usuário vai participar. #}
+<dialog id="modal-participar" class="modal" aria-labelledby="titulo-participar">
+  <header class="modal__topo">
+    <h2 id="titulo-participar">Marcar participação</h2>
+    <button type="button" class="modal__fechar" data-fechar-modal aria-label="Fechar">×</button>
+  </header>
+  <div class="modal__corpo">
+    <form method="post" action="/participacoes" class="grade">
+      <input type="hidden" name="licitacao_id">
+      <div>
+        <label class="rotulo" for="sessaoPregao">Data e hora da sessão</label>
+        <input id="sessaoPregao" type="datetime-local" name="sessao_em" class="campo" required>
+        <p class="ajuda">Confira no edital a data e a hora da sessão; o valor sugerido é o fim do prazo das propostas.</p>
+      </div>
+      <div class="linha">
+        <button class="btn btn--primario" type="submit">Salvar</button>
+        <button class="btn btn--secundario" type="button" data-fechar-modal>Cancelar</button>
+      </div>
+    </form>
+  </div>
+</dialog>

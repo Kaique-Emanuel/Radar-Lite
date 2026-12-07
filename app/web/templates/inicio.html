@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+{% set c = config_atual() %}
+{% if c.reserva %}
+  <div class="aviso aviso--warning">A pasta configurada não foi encontrada; usando a pasta padrão por enquanto.</div>
+{% endif %}
+{% if c.busca_definida != "1" %}
+  <div class="aviso aviso--info">Primeiro passo: abra Configurações, escolha seu estado e conecte o Telegram.</div>
+{% endif %}
+{% if c.carga_status == "rodando" %}
+  <div class="aviso aviso--info">Carregando as licitações iniciais. Pode levar vários minutos; recarregue a página depois.</div>
+{% endif %}
+{% if c.carga_status == "erro" %}
+  <div class="aviso aviso--danger">A carga inicial falhou. Salve as Configurações de novo para tentar outra vez.</div>
+{% endif %}
+
+<section id="painel-status" class="linha" aria-live="polite">
+  <p id="status-texto">Carregando status...</p>
+  <button type="button" class="btn btn--primario" data-acao="atualizar-agora">Atualizar agora</button>
+</section>
+
+<div class="linha">
+  <h1>Oportunidades abertas <span class="texto-suave">({{ total }})</span></h1>
+  {% include "_filtro.html" %}
+</div>
+
+{% if not ativos %}
+  <div class="aviso aviso--info">
+    Cadastre o que você procura em
+    <button type="button" class="btn btn--contorno" data-abrir-modal="modal-interesses">Meus interesses</button>.
+  </div>
+{% elif not lista %}
+  <div class="aviso aviso--info">Nenhuma licitação aberta com esses termos agora.</div>
+{% endif %}
+
+{% for licitacao, termos in lista %}
+  {% include "_card_licitacao.html" %}
+{% endfor %}
+{% if total > 200 %}<p class="texto-suave">Mostrando as 200 que encerram primeiro.</p>{% endif %}
+{% endblock %}
+
+{% block modais %}
+  {% include "_config.html" %}
+  {% include "_interesses.html" %}
+  {% include "_participar.html" %}
+  {% include "_pregoes.html" %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/pastas.js"></script>
+  <script src="/static/js/status.js"></script>
+{% endblock %}

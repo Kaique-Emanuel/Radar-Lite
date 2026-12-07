@@ -1,0 +1,28 @@
+{# Card de uma licitação e os interesses que combinaram com ela. #}
+<article class="card-licitacao">
+  <div class="linha">
+    {% for termo in termos %}<span class="selo">{{ termo }}</span>{% endfor %}
+  </div>
+  <p class="card-licitacao__objeto">{{ licitacao.objeto[:300] }}{{ '...' if licitacao.objeto|length > 300 }}</p>
+  <div class="card-licitacao__meta">
+    {{ licitacao.orgao or '-' }} · {{ licitacao.municipio or '-' }}/{{ licitacao.uf or '-' }}<br>
+    {{ licitacao.valor_estimado | real }}
+    {% if licitacao.encerramento %} · Propostas até {{ licitacao.encerramento.strftime('%d/%m/%Y %H:%M') }}{% endif %}
+  </div>
+  {% if licitacao.id in participando %}
+    <span class="selo">Participando ✓</span>
+  {% else %}
+    <button type="button" class="btn btn--contorno btn--pequeno"
+            data-acao="participar" data-licitacao-id="{{ licitacao.id }}"
+            data-sugestao="{{ licitacao.encerramento.strftime('%Y-%m-%dT%H:%M') if licitacao.encerramento else '' }}">
+      Vou participar
+    </button>
+  {% endif %}
+  {% if licitacao.link_sistema %}
+    <a class="btn btn--contorno btn--pequeno" href="{{ licitacao.link_sistema }}"
+       target="_blank" rel="noopener">Abrir no sistema</a>
+  {% endif %}
+  {% if licitacao.link %}
+    <a class="btn btn--contorno btn--pequeno" href="{{ licitacao.link }}" target="_blank" rel="noopener">Abrir no PNCP</a>
+  {% endif %}
+</article>

@@ -1,0 +1,1258 @@
+/* 1. Variáveis e tema padrão (escuro) */
+:root {
+  --cor-branco: #ffffff;
+  --altura-toque: 40px;
+  --espaco-pequeno: 10px;
+  --fonte-pequena: 0.85rem;
+  --cor-primaria: #2563eb;
+  --cor-primaria-hover: #1d4ed8;
+  --cor-linha-azul: #2563eb;
+  --cor-linha-azul-suave: rgb(37 99 235 / 35%);
+  --cor-perigo: #dc2626;
+  --cor-sucesso: #16a34a;
+  --cor-aviso: #d97706;
+  --cor-info: #60a5fa;
+
+  --cor-fundo: #1a1a1a;
+  --cor-texto: #f2f2f2;
+  --cor-texto-suave: #a3a3a3;
+  --cor-barra: #141414;
+  --cor-card: #242424;
+  --cor-borda: #383838;
+  --cor-campo: #2b2b2b;
+  --cor-btn-secundario: #383838;
+  --cor-selo-fundo: rgb(37 99 235 / 20%);
+  --cor-selo-texto: #93c5fd;
+
+  --cor-navbar-fundo: #141414;
+  --cor-navbar-texto: var(--cor-branco);
+  --cor-navbar-borda: #2e2e2e;
+
+  --cor-pasta-janela: #222222;
+  --cor-pasta-topo: #2b2b2b;
+  --cor-pasta-sidebar: #292929;
+  --cor-pasta-conteudo: #1e1e1e;
+  --cor-pasta-item: #262626;
+  --cor-pasta-hover: #323232;
+  --cor-pasta-borda: #3d3d3d;
+  --cor-pasta-texto: #f2f2f2;
+  --cor-pasta-btn-escuro: #383838;
+  --cor-pasta-btn-branco: var(--cor-branco);
+  --cor-pasta-btn-branco-texto: #161616;
+
+  --raio: 8px;
+  --sombra: 0 12px 36px rgb(0 0 0 / 65%);
+  --espaco: 16px;
+  --fonte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+/* Tema claro: tokens alternados pelo botão da barra */
+html[data-tema="claro"] {
+  --cor-primaria: #2563eb;
+  --cor-primaria-hover: #1d4ed8;
+  --cor-linha-azul: #2563eb;
+  --cor-linha-azul-suave: rgb(37 99 235 / 28%);
+  --cor-perigo: #b42318;
+  --cor-sucesso: #18794e;
+  --cor-aviso: #a15c00;
+  --cor-info: #245b9e;
+
+  --cor-fundo: #f5f6f8;
+  --cor-texto: #20242a;
+  --cor-texto-suave: #626b76;
+  --cor-barra: #212529;
+  --cor-card: var(--cor-branco);
+  --cor-borda: #d7dce2;
+  --cor-campo: var(--cor-branco);
+  --cor-btn-secundario: #e8ebef;
+  --cor-selo-fundo: #e8efff;
+  --cor-selo-texto: #244e9b;
+
+  --cor-navbar-fundo: var(--cor-branco);
+  --cor-navbar-texto: #20242a;
+  --cor-navbar-borda: #d7dce2;
+
+  --cor-pasta-janela: var(--cor-branco);
+  --cor-pasta-topo: #f0f2f5;
+  --cor-pasta-sidebar: #f5f6f8;
+  --cor-pasta-conteudo: var(--cor-branco);
+  --cor-pasta-item: #f8fafc;
+  --cor-pasta-hover: #e8efff;
+  --cor-pasta-borda: #d7dce2;
+  --cor-pasta-texto: #20242a;
+  --cor-pasta-btn-escuro: #e8ebef;
+  --cor-pasta-btn-branco: #2563eb;
+  --cor-pasta-btn-branco-texto: var(--cor-branco);
+
+  --sombra: 0 12px 36px rgb(0 0 0 / 18%);
+  color-scheme: light;
+}
+
+/* 2. Reset e base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-family: var(--fonte);
+  line-height: 1.5;
+}
+
+a {
+  color: var(--cor-primaria);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin-bottom: 10px;
+  font-size: 1.05rem;
+}
+
+p,
+ol,
+section,
+.card-licitacao,
+.aviso {
+  margin-bottom: var(--espaco);
+}
+
+ol {
+  padding-left: 1.5rem;
+}
+
+/* 3. Layout */
+.conteudo {
+  width: min(100%, 1100px);
+  margin: 0 auto;
+  padding: 28px 16px 48px;
+}
+
+.barra {
+  padding: 14px 16px;
+  background: var(--cor-navbar-fundo);
+  color: var(--cor-navbar-texto);
+  border-bottom: 1px solid var(--cor-navbar-borda);
+}
+
+.barra > div {
+  display: flex;
+  width: min(100%, 1100px);
+  margin: 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco);
+}
+
+.barra__marca {
+  color: var(--cor-navbar-texto);
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.barra__acoes,
+.linha {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espaco-pequeno);
+}
+
+.linha > * {
+  min-width: 0;
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-bottom: var(--espaco);
+}
+
+.grade > button {
+  justify-self: start;
+}
+
+.texto-suave,
+.texto-pequeno,
+.ajuda {
+  color: var(--cor-texto-suave);
+}
+
+.texto-pequeno,
+.ajuda {
+  font-size: 0.875rem;
+}
+
+.ajuda {
+  margin-top: 8px;
+}
+
+/* 4. Botões e formulários */
+.btn {
+  display: inline-flex;
+  min-height: var(--altura-toque);
+  padding: 8px 13px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--raio);
+  background: var(--cor-btn-secundario);
+  color: var(--cor-texto);
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.btn:hover {
+  filter: brightness(1.08);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.btn--primario {
+  background: var(--cor-primaria);
+  color: var(--cor-branco);
+}
+
+.btn--primario:hover {
+  background: var(--cor-primaria-hover);
+  filter: none;
+}
+
+.btn--secundario,
+button.btn--secundario {
+  background: var(--cor-btn-secundario);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-borda);
+}
+
+.btn--secundario:hover {
+  filter: brightness(1.12);
+}
+
+.btn--perigo {
+  background: var(--cor-perigo);
+  color: var(--cor-branco);
+}
+
+.btn--sucesso {
+  background: var(--cor-sucesso);
+  color: var(--cor-branco);
+}
+
+.btn--contorno {
+  border-color: var(--cor-linha-azul);
+  background: rgb(37 99 235 / 10%);
+  color: #93c5fd;
+}
+
+html[data-tema="claro"] .btn--contorno {
+  background: transparent;
+  color: var(--cor-primaria);
+}
+
+.barra .btn--contorno {
+  border-color: var(--cor-linha-azul);
+  background: transparent;
+  color: var(--cor-navbar-texto);
+}
+
+.btn--pequeno {
+  min-height: var(--altura-toque);
+  padding: 6px 10px;
+  font-size: 0.9rem;
+}
+
+.campo,
+input.campo,
+select.campo,
+textarea.campo {
+  width: 100%;
+  min-height: var(--altura-toque);
+  padding: 8px 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-campo);
+  color: var(--cor-texto);
+  font: inherit;
+}
+
+.campo:focus,
+input.campo:focus,
+select.campo:focus,
+textarea.campo:focus {
+  border-color: var(--cor-linha-azul);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--cor-linha-azul-suave);
+}
+
+.campo::placeholder {
+  color: var(--cor-texto-suave);
+}
+
+.rotulo {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+
+button:focus-visible,
+a:focus-visible,
+.campo:focus-visible {
+  outline: 3px solid #86b7fe;
+  outline-offset: 2px;
+}
+
+/* 5. Avisos */
+.aviso {
+  padding: 12px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-card);
+  color: var(--cor-texto);
+}
+
+.aviso--success {
+  border-color: rgb(74 222 128 / 40%);
+  background: rgb(22 163 74 / 16%);
+  color: #86efac;
+}
+
+.aviso--danger {
+  border-color: rgb(248 113 113 / 40%);
+  background: rgb(220 38 38 / 16%);
+  color: #fca5a5;
+}
+
+.aviso--warning {
+  border-color: rgb(251 191 36 / 40%);
+  background: rgb(217 119 6 / 16%);
+  color: #fde68a;
+}
+
+.aviso--info {
+  border-color: rgb(96 165 250 / 45%);
+  background: rgb(37 99 235 / 16%);
+  color: #bfdbfe;
+}
+
+html[data-tema="claro"] .aviso {
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+}
+
+html[data-tema="claro"] .aviso--success {
+  border-color: #9ac9ad;
+  background: #edf8f1;
+  color: var(--cor-sucesso);
+}
+
+html[data-tema="claro"] .aviso--danger {
+  border-color: #e5aaa6;
+  background: #fff0ef;
+  color: var(--cor-perigo);
+}
+
+html[data-tema="claro"] .aviso--warning {
+  border-color: #e5c28c;
+  background: #fff8e9;
+  color: var(--cor-aviso);
+}
+
+html[data-tema="claro"] .aviso--info {
+  border-color: #aac6e7;
+  background: #eef5fd;
+  color: var(--cor-info);
+}
+
+/* 6. Cards, selos e tabela de interesses */
+.card-licitacao {
+  padding: 18px;
+  border: 1px solid var(--cor-linha-azul-suave);
+  border-radius: var(--raio);
+  background: var(--cor-card);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
+}
+
+.card-licitacao__objeto {
+  margin: 12px 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.card-licitacao__meta {
+  margin-bottom: 12px;
+  color: var(--cor-texto-suave);
+  font-size: 0.92rem;
+}
+
+.selo {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid var(--cor-linha-azul-suave);
+  border-radius: 999px;
+  background: var(--cor-selo-fundo);
+  color: var(--cor-selo-texto);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.selo--pausado {
+  border-color: var(--cor-borda);
+  background: var(--cor-btn-secundario);
+  color: var(--cor-texto-suave);
+}
+
+.tabela-rolavel {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--cor-card);
+  color: var(--cor-texto);
+}
+
+.tabela th,
+.tabela td {
+  padding: 10px;
+  border-bottom: 1px solid var(--cor-linha-azul-suave);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.tabela th {
+  background: var(--cor-campo);
+  color: var(--cor-texto);
+  font-weight: 600;
+}
+
+.tabela tbody tr:hover {
+  background: rgb(37 99 235 / 8%);
+}
+
+html[data-tema="claro"] .tabela {
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+}
+
+html[data-tema="claro"] .tabela th {
+  background: #f0f2f5;
+  color: var(--cor-texto);
+}
+
+html[data-tema="claro"] .tabela tbody tr:hover {
+  background: #f8fafc;
+}
+
+/* 7. Diálogos */
+dialog.modal {
+  width: min(760px, calc(100vw - 32px));
+  max-width: 760px;
+  max-height: 90vh;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--cor-linha-azul-suave);
+  border-radius: var(--raio);
+  background: var(--cor-card);
+  color: var(--cor-texto);
+  box-shadow: var(--sombra);
+}
+
+dialog.modal::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.modal__topo {
+  display: flex;
+  padding: 14px 18px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--cor-linha-azul-suave);
+}
+
+dialog.modal section {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--cor-linha-azul-suave);
+}
+
+dialog.modal section:last-child {
+  border-bottom: 0;
+}
+
+.modal__fechar {
+  min-width: 40px;
+  min-height: var(--altura-toque);
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.7rem;
+}
+
+.modal__corpo {
+  max-height: calc(90vh - 130px);
+  padding: 18px;
+  overflow-y: auto;
+}
+
+/* 8. Navegador de pastas */
+[hidden] {
+  display: none !important;
+}
+
+#modal-config #painelPastas:not([hidden]) {
+  position: fixed;
+  z-index: 999;
+  top: 50%;
+  left: 50%;
+  width: min(880px, calc(100vw - 32px));
+  max-height: min(88vh, 640px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--cor-pasta-borda);
+  border-radius: 14px;
+  transform: translate(-50%, -50%);
+  background: var(--cor-pasta-janela);
+  color: var(--cor-pasta-texto);
+  box-shadow: var(--sombra);
+}
+
+.painel-pastas__topo {
+  display: flex;
+  padding: 12px 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-pequeno);
+  background: var(--cor-pasta-topo);
+  border-bottom: 1px solid var(--cor-pasta-borda);
+}
+
+.painel-pastas__titulo {
+  color: var(--cor-pasta-texto);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.btn-gnome {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: var(--raio);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
+  transition: background 0.15s, opacity 0.15s, filter 0.15s;
+}
+
+.btn-gnome--escuro {
+  background: var(--cor-pasta-btn-escuro);
+  color: var(--cor-pasta-texto);
+}
+
+.btn-gnome--escuro:hover {
+  filter: brightness(0.95);
+}
+
+.btn-gnome--branco {
+  background: var(--cor-pasta-btn-branco);
+  color: var(--cor-pasta-btn-branco-texto);
+}
+
+.btn-gnome--branco:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.btn-gnome--branco:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.painel-pastas > .grade {
+  display: grid;
+  margin: 0;
+  grid-template-columns: 205px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+}
+
+.atalhos {
+  display: flex;
+  height: 500px;
+  padding: 10px 8px;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  background: var(--cor-pasta-sidebar);
+  border-right: 1px solid var(--cor-pasta-borda);
+}
+
+.atalhos .item-pasta {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  align-items: center;
+  gap: var(--espaco-pequeno);
+  border: 0;
+  border-radius: var(--raio);
+  background: transparent;
+  color: var(--cor-pasta-texto);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+}
+
+.atalhos .item-pasta:hover,
+.atalhos .item-pasta:focus-visible {
+  background: var(--cor-pasta-hover);
+  outline: none;
+}
+
+.painel-pastas__conteudo {
+  display: flex;
+  height: 500px;
+  flex-direction: column;
+  padding: 12px 16px;
+  background: var(--cor-pasta-conteudo);
+}
+
+.painel-pastas__barra-caminho {
+  display: flex;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-pequeno);
+  border-bottom: 1px solid var(--cor-pasta-borda);
+}
+
+.painel-pastas__breadcrumb {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 12px;
+  overflow: hidden;
+  border-radius: var(--raio);
+  background: var(--cor-pasta-sidebar);
+  color: var(--cor-pasta-texto);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lista-pastas {
+  display: grid;
+  flex: 1;
+  padding: 6px;
+  overflow-y: auto;
+  gap: 12px;
+  grid-auto-rows: max-content;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+}
+
+.lista-pastas .item-pasta {
+  display: flex;
+  min-height: 104px;
+  padding: 14px 8px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--cor-pasta-item);
+  color: var(--cor-pasta-texto);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: center;
+  word-break: break-word;
+}
+
+.item-pasta__icone--grande {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.lista-pastas .item-pasta:hover,
+.lista-pastas .item-pasta:focus-visible {
+  border-color: var(--cor-linha-azul);
+  background: var(--cor-pasta-hover);
+  outline: none;
+}
+
+.painel-pastas__rodape {
+  display: flex;
+  margin-top: 10px;
+  padding-top: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espaco-pequeno);
+  border-top: 1px solid var(--cor-pasta-borda);
+}
+
+.painel-pastas__nova-pasta {
+  flex: 1;
+  min-width: 240px;
+}
+
+.campo-gnome {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--cor-pasta-borda);
+  border-radius: var(--raio);
+  background: var(--cor-pasta-conteudo);
+  color: var(--cor-pasta-texto);
+  font: inherit;
+  font-size: var(--fonte-pequena);
+}
+
+.campo-gnome:focus {
+  border-color: var(--cor-linha-azul);
+  outline: none;
+}
+
+.texto-aviso {
+  color: #fbbf24;
+}
+
+/* 9. Responsivo */
+@media (max-width: 640px) {
+  .barra > div {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .barra__acoes {
+    width: 100%;
+  }
+
+  .painel-pastas > .grade {
+    grid-template-columns: 1fr;
+  }
+
+  .conteudo {
+    padding-top: 20px;
+  }
+
+  .linha {
+    align-items: stretch;
+  }
+
+  .linha > .campo,
+  .linha > form,
+  .linha > button {
+    flex: 1 1 100%;
+  }
+
+  .card-licitacao {
+    padding: 14px;
+  }
+
+  dialog.modal {
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: 100vh;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  #modal-config #painelPastas:not([hidden]) {
+    top: 12px;
+    left: 12px;
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    transform: none;
+  }
+
+  .modal__corpo {
+    max-height: calc(100vh - 132px);
+  }
+}
+
+/* Ajustes adicionais de modal e formulário, mantidos após o responsivo para preservar a cascata */
+/* Conteúdo do tutorial do Telegram */
+dialog.modal section ol {
+  margin: 12px 0 16px;
+  padding: 14px 16px 14px 34px;
+  border: 1px solid var(--cor-linha-azul-suave);
+  border-radius: var(--raio);
+  background: var(--cor-campo);
+}
+
+dialog.modal section ol li {
+  margin-bottom: 8px;
+}
+
+dialog.modal section ol li:last-child {
+  margin-bottom: 0;
+}
+
+dialog.modal section ol li::marker {
+  color: var(--cor-info);
+  font-weight: 700;
+}
+
+/* QR code maior e com boa leitura no modal */
+dialog.modal section .linha:has(img[alt*="QR code"]) {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+dialog.modal section img[alt*="QR code"] {
+  display: block;
+  width: 230px;
+  height: 230px;
+  max-width: 100%;
+  flex-shrink: 0;
+  padding: 10px;
+  border: 1px solid var(--cor-linha-azul-suave);
+  border-radius: 12px;
+  background: var(--cor-branco);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 28%);
+}
+
+dialog.modal section .linha:has(img[alt*="QR code"]) > div {
+  flex: 1;
+  min-width: 200px;
+}
+
+dialog.modal section .linha:has(img[alt*="QR code"]) .btn {
+  margin-top: 4px;
+}
+
+dialog.modal section .linha:has([action*="/config/telegram/verificar"]) {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cor-linha-azul-suave);
+}
+
+@media (max-width: 640px) {
+  dialog.modal section img[alt*="QR code"] {
+    width: 190px;
+    height: 190px;
+  }
+}
+
+/* Transições suaves para dar dinamismo sem exageros */
+.btn,
+.campo,
+.selo,
+.card-licitacao,
+dialog.modal section {
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.1s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Status conectado do Telegram no modal */
+dialog.modal section p:has(code),
+dialog.modal section p {
+  line-height: 1.5;
+}
+
+dialog.modal section code {
+  padding: 2px 7px;
+  border: 1px solid var(--cor-linha-azul-suave);
+  border-radius: 6px;
+  background: var(--cor-selo-fundo);
+  color: var(--cor-selo-texto);
+  font-size: 0.86em;
+}
+
+/* Respiro e hierarquia entre seções do modal */
+dialog.modal section {
+  padding: 14px 16px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: rgb(255 255 255 / 2%);
+}
+
+html[data-tema="claro"] dialog.modal section {
+  background: rgb(0 0 0 / 1.5%);
+}
+
+dialog.modal section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--cor-texto);
+}
+
+dialog.modal section h3::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--cor-linha-azul);
+}
+
+/* Selects nativos e ícone de seta */
+select.campo {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 38px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2360a5fa' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+}
+
+html[data-tema="claro"] select.campo {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+}
+
+select.campo:hover {
+  border-color: var(--cor-linha-azul);
+  box-shadow: 0 0 0 2px var(--cor-linha-azul-suave);
+}
+
+select.campo option {
+  background: var(--cor-card);
+  color: var(--cor-texto);
+}
+
+/* Destaque no contador de oportunidades e respiro no filtro */
+h2:has(+ .linha),
+.conteudo > .linha:has(select) {
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.conteudo > .linha:has(select) > div {
+  min-width: 210px;
+}
+
+/* Formulário do modal Meus interesses */
+#modal-interesses form.grade {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+
+/* Faz a opção do checkbox ocupar a largura toda do formulário */
+#modal-interesses form.grade > div:has(input[type="checkbox"]),
+#modal-interesses form.grade > label:has(input[type="checkbox"]) {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-campo);
+}
+
+#modal-interesses input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  vertical-align: middle;
+  accent-color: var(--cor-primaria);
+  cursor: pointer;
+}
+
+#modal-interesses form.grade > button[type="submit"] {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-width: 140px;
+}
+
+/* Tabela de interesses com moldura e selo azul nos contadores */
+#modal-interesses .tabela-rolavel {
+  margin-top: 8px;
+  border: 1px solid var(--cor-linha-azul-suave);
+  border-radius: var(--raio);
+  overflow: hidden;
+}
+
+#modal-interesses .tabela tr:last-child td {
+  border-bottom: 0;
+}
+
+#modal-interesses .tabela td a {
+  display: inline-flex;
+  min-width: 34px;
+  padding: 3px 10px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--cor-linha-azul-suave);
+  border-radius: 999px;
+  background: var(--cor-selo-fundo);
+  color: var(--cor-selo-texto);
+  font-size: var(--fonte-pequena);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+#modal-interesses .tabela td a:hover {
+  background: var(--cor-primaria);
+  color: var(--cor-branco);
+}
+
+/* Botões da coluna Ações mais compactos e alinhados */
+#modal-interesses .tabela td:last-child {
+  white-space: nowrap;
+}
+
+#modal-interesses .tabela td:last-child form {
+  display: inline-block;
+  margin-right: 6px;
+}
+
+#modal-interesses .tabela td:last-child form:last-child {
+  margin-right: 0;
+}
+
+#modal-interesses .tabela td:last-child .btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: var(--fonte-pequena);
+}
+
+@media (max-width: 640px) {
+  #modal-interesses form.grade {
+    grid-template-columns: 1fr;
+  }
+
+  #modal-interesses form.grade > button[type="submit"] {
+    justify-self: stretch;
+  }
+}
+
+/* Select customizado */
+.select-custom {
+  position: relative;
+  width: 100%;
+}
+
+select.campo.select-custom__nativo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.select-custom__botao {
+  display: flex;
+  width: 100%;
+  min-height: var(--altura-toque);
+  padding: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-pequeno);
+  border: 1px solid var(--cor-borda);
+  border-radius: 10px;
+  background: var(--cor-campo);
+  color: var(--cor-texto);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.select-custom__botao:hover {
+  border-color: var(--cor-linha-azul);
+  box-shadow: 0 0 0 2px var(--cor-linha-azul-suave);
+}
+
+.select-custom.aberto .select-custom__botao {
+  border-color: var(--cor-linha-azul);
+  box-shadow: 0 0 0 3px var(--cor-linha-azul-suave);
+}
+
+.select-custom__texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-custom__seta {
+  flex-shrink: 0;
+  color: var(--cor-info);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.select-custom.aberto .select-custom__seta {
+  transform: rotate(180deg);
+}
+
+/* Lista suspensa animada */
+.select-custom__menu {
+  position: absolute;
+  z-index: 1200;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--cor-linha-azul-suave);
+  border-radius: 12px;
+  background: var(--cor-card);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 55%);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top center;
+  transition:
+    opacity 0.18s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.18s ease;
+}
+
+html[data-tema="claro"] .select-custom__menu {
+  box-shadow: 0 12px 28px rgb(0 0 0 / 16%);
+}
+
+.select-custom.aberto .select-custom__menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.select-custom__opcao {
+  display: flex;
+  width: 100%;
+  padding: 8px 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--raio);
+  background: transparent;
+  color: var(--cor-texto);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  transition: background-color 0.14s ease, color 0.14s ease, padding-left 0.14s ease;
+}
+
+.select-custom__opcao:hover {
+  padding-left: 14px;
+  background: rgb(37 99 235 / 16%);
+}
+
+.select-custom__opcao.selecionada {
+  background: var(--cor-selo-fundo);
+  color: var(--cor-selo-texto);
+  font-weight: 600;
+}
+
+.select-custom__opcao.selecionada::after {
+  content: "✓";
+  font-size: var(--fonte-pequena);
+  font-weight: 700;
+}
+
+/* Barra de rolagem interna mais fina */
+.select-custom__menu::-webkit-scrollbar {
+  width: 6px;
+}
+
+.select-custom__menu::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--cor-borda);
+}
+
+/* Animações e feedback de interação */
+dialog.modal[open] {
+  animation: modalFadeIn 0.18s ease-out forwards;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Seletor de pastas: só fade-in para nunca deslocar o translate(-50%, -50%) */
+#modal-config #painelPastas:not([hidden]) {
+  animation: painelPastasFadeIn 0.18s ease-out forwards;
+}
+
+@keyframes painelPastasFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+#modal-config #painelPastas:not([hidden]) {
+  overflow: hidden;
+}
+
+/* Entrada suave para avisos */
+.aviso {
+  animation: avisoFadeIn 0.16s ease-out;
+}
+
+@keyframes avisoFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Destaque suave sem deslocar o card */
+.card-licitacao:hover {
+  border-color: var(--cor-linha-azul);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 24%);
+}

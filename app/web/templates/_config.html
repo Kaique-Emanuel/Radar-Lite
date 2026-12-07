@@ -1,0 +1,147 @@
+{# Diálogo de configurações do Telegram, da pasta do banco e da busca. #}
+{% set c = config_atual() %}
+{% set aviso = c.mensagens.get(request.query_params.get('m')) %}
+<dialog id="modal-config" class="modal" aria-labelledby="titulo-config">
+  <header class="modal__topo">
+    <h2 id="titulo-config">Configurações</h2>
+    <button type="button" class="modal__fechar" data-fechar-modal aria-label="Fechar">×</button>
+  </header>
+  <div class="modal__corpo">
+    {% if aviso %}<div class="aviso aviso--{{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
+
+    <section>
+      <h3>Telegram</h3>
+      {% if c.conectado %}
+        <p>✅ Conectado{% if c.usuario %} (@{{ c.usuario }}){% endif %}</p>
+        <div class="linha">
+          <form method="post" action="/config/telegram/testar">
+            <button class="btn btn--contorno">Enviar mensagem de teste</button>
+          </form>
+          <form method="post" action="/config/telegram/desconectar" data-confirmar="Desconectar o Telegram?">
+            <button class="btn btn--perigo">Desconectar</button>
+          </form>
+        </div>
+      {% elif c.link %}
+        <div class="linha">
+          {% if c.qr %}
+            <img src="{{ c.qr }}" alt="QR code para abrir o bot no Telegram" width="180" height="180">
+          {% endif %}
+          <div>
+            <ol>
+              <li><b>No celular:</b> aponte a câmera para o QR code e abra o link.<br>
+                  <b>Neste computador:</b> clique em "Abrir o bot no Telegram".</li>
+              <li>No Telegram, toque em <b>Iniciar</b>.</li>
+              <li>Volte aqui e clique em <b>Já toquei em Iniciar</b>.</li>
+            </ol>
+            <a class="btn btn--primario" href="{{ c.link }}" target="_blank" rel="noopener">Abrir o bot no Telegram</a>
+          </div>
+        </div>
+        <div class="linha">
+          <form method="post" action="/config/telegram/verificar">
+            <button class="btn btn--sucesso">Já toquei em Iniciar</button>
+          </form>
+          <form method="post" action="/config/telegram/desconectar">
+            <button class="btn btn--secundario">Cancelar</button>
+          </form>
+        </div>
+      {% else %}
+        <p class="texto-suave">Para receber os avisos, crie um bot no Telegram:</p>
+        <ol>
+          <li>Abra o Telegram e procure por <b>@BotFather</b> (o oficial tem o selo azul de verificado).</li>
+          <li>Envie a mensagem <code>/newbot</code>.</li>
+          <li>Ele pede um <b>nome</b>. Pode ser, por exemplo, <i>Radar de Licitações</i>.</li>
+          <li>Depois pede um <b>usuário</b>, que precisa terminar em <code>bot</code> (por exemplo, <code>radar_seunome_bot</code>). Se já estiver em uso, tente outro.</li>
+          <li>O BotFather responde com o <b>token</b>: um número, dois-pontos e várias letras (algo como <code>123456789:ABCdef...</code>). <b>Toque nele para copiar</b>, sem selecionar a frase em volta.</li>
+          <li>Cole abaixo e clique em <b>Conectar</b>.</li>
+        </ol>
+        <div class="aviso aviso--warning">
+          O token é como uma senha do seu bot: não envie para ninguém. Cole o token <b>inteiro</b>, incluindo o número do começo e os dois-pontos.
+        </div>
+        <form method="post" action="/config/telegram" class="grade">
+          <div>
+            <label class="rotulo" for="telegramToken">Token</label>
+            <input id="telegramToken" type="password" name="token" class="campo" placeholder="Cole o token aqui" autocomplete="off" required>
+          </div>
+          <button class="btn btn--primario" type="submit">Conectar</button>
+        </form>
+      {% endif %}
+    </section>
+
+    <section>
+      <h3>Onde guardar os dados</h3>
+      <p>Pasta atual: <code>{{ c.pasta }}</code></p>
+      {% if c.reserva %}
+        <div class="aviso aviso--warning">A pasta configurada não foi encontrada (pendrive desconectado?). Usando a pasta padrão por enquanto. Conecte o pendrive e reinicie o programa.</div>
+      {% endif %}
+      {% include "_navegador_pastas.html" %}
+      {% if not c.padrao %}
+        <form method="post" action="/config/pasta/padrao">
+          <button class="btn btn--contorno">Voltar para a pasta padrão</button>
+        </form>
+      {% endif %}
+      <p class="ajuda">Dica: feche o programa antes de retirar o pendrive.</p>
+    </section>
+
+    <section>
+      <h3>Busca</h3>
+      <form method="post" action="/config/busca" class="grade">
+        <div>
+          <label for="configUf" class="rotulo">Estado</label>
+          <select id="configUf" name="uf" class="campo">
+            <option value="" {{ 'selected' if not c.uf }}>Todos</option>
+            {% for uf in c.ufs %}
+              <option value="{{ uf }}" {{ 'selected' if c.uf == uf }}>{{ uf }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="configModalidade" class="rotulo">Modalidade</label>
+          <select id="configModalidade" name="modalidade" class="campo">
+            {% for valor, nome in c.modalidades.items() %}
+              <option value="{{ valor }}" {{ 'selected' if c.modalidade == valor }}>{{ nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="configIntervalo" class="rotulo">Verificar a cada</label>
+          <select id="configIntervalo" name="intervalo" class="campo">
+            {% for valor, nome in c.intervalos.items() %}
+              <option value="{{ valor }}" {{ 'selected' if c.intervalo == valor }}>{{ nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn btn--primario" type="submit">Salvar</button>
+      </form>
+      <p class="ajuda">Mudar o estado ou o tipo recarrega as licitações em segundo plano.</p>
+    </section>
+
+    <section>
+      <h3>Lembretes de sessão</h3>
+      <form method="post" action="/participacoes/config" class="grade">
+        <div>
+          <label for="lembrete1" class="rotulo">Primeiro aviso</label>
+          <select id="lembrete1" name="lembrete_1" class="campo">
+            {% for valor, nome in c.lembrete_opcoes.items() %}
+              <option value="{{ valor }}" {{ 'selected' if c.lembrete_1 == valor }}>{{ nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="lembrete2" class="rotulo">Segundo aviso</label>
+          <select id="lembrete2" name="lembrete_2" class="campo">
+            {% for valor, nome in c.lembrete_opcoes.items() %}
+              <option value="{{ valor }}" {{ 'selected' if c.lembrete_2 == valor }}>{{ nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn btn--primario" type="submit">Salvar</button>
+      </form>
+    </section>
+
+    <section>
+      <h3>Programa</h3>
+      <p>Para de verificar licitações e de enviar avisos. Se os dados estão num pendrive, encerre antes de retirá-lo.</p>
+      <button type="button" class="btn btn--perigo" data-acao="encerrar">Encerrar o Radar</button>
+    </section>
+  </div>
+</dialog>

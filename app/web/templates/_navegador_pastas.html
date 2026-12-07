@@ -1,0 +1,49 @@
+{# Seletor de pasta da base de dados e seu painel de navegação. Os IDs são usados pelo CSS e pelo JavaScript. #}
+<form method="post" action="/config/pasta" class="grade">
+  <div>
+    <label class="rotulo" for="campoPasta">Pasta da base de dados</label>
+    <div class="linha">
+      <input id="campoPasta" name="pasta" class="campo" placeholder="Clique em Procurar..." required>
+      <button id="botaoPastas" type="button" class="btn btn--secundario" data-acao="procurar-pasta">Procurar...</button>
+    </div>
+  </div>
+  <button class="btn btn--primario" type="submit">Mover dados para esta pasta</button>
+</form>
+
+<div id="painelPastas" class="painel-pastas" hidden>
+  <!-- Barra superior: Cancelar | Título | Escolher esta pasta -->
+  <div class="painel-pastas__topo">
+    <button type="button" class="btn-gnome btn-gnome--escuro" data-acao="procurar-pasta">Cancelar</button>
+    <strong class="painel-pastas__titulo">Selecionar pasta</strong>
+    <button id="escolherPasta" type="button" class="btn-gnome btn-gnome--branco" disabled>Escolher esta pasta</button>
+  </div>
+
+  <div id="erroPastas" class="aviso aviso--warning texto-pequeno" role="alert" hidden></div>
+
+  <div class="grade">
+    <!-- Barra lateral esquerda -->
+    <div id="atalhosPastas" class="atalhos"></div>
+
+    <!-- Área direita -->
+    <div id="conteudoNavegacao" class="painel-pastas__conteudo">
+      <div class="painel-pastas__barra-caminho">
+        <div class="painel-pastas__breadcrumb">
+          <small id="caminhoAtual" class="texto-pequeno"></small>
+        </div>
+        <button id="subirPasta" type="button" class="btn-gnome btn-gnome--escuro" title="Subir uma pasta">⬆ Subir</button>
+      </div>
+
+      <!-- Grelha de pastas -->
+      <div id="listaPastas" class="lista-pastas"></div>
+
+      <!-- Rodapé: criar nova pasta e aviso de permissão -->
+      <div class="painel-pastas__rodape">
+        <div class="linha painel-pastas__nova-pasta">
+          <input id="nomeNovaPasta" class="campo-gnome" placeholder="Nome da nova pasta" aria-label="Nome da nova pasta">
+          <button id="criarPasta" type="button" class="btn-gnome btn-gnome--escuro">Criar pasta</button>
+        </div>
+        <small id="semPermissaoPasta" class="texto-pequeno texto-aviso" hidden>Sem permissão de escrita nesta pasta</small>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,128 @@
+"""Um ciclo completo: coletar, limpar, casar interesses e avisar no Telegram."""
+import json
+import logging
+import threading
+import time
+from datetime import datetime
+
+from sqlalchemy.orm import sessionmaker
+
+from app.core.coleta import carga_inicial, coletar_novas, limpar_encerradas
+from app.core.matcher import avisos_pendentes, marcar_notificada
+from app.core.telegram import TelegramError, enviar, formatar_aviso
+from app.storage import config_db
+from app.storage.models import Interesse, Licitacao
+
+log = logging.getLogger(__name__)
+PAUSA_ENVIO = 1.1  # o Telegram recomenda no máximo ~1 mensagem por segundo por conversa
+LIMITE_AVISOS = 15
+PRAZO_COLETA = 480
+TRAVA = threading.Lock()
+PROGRESSO: dict = {}
+
+
+def _progresso(**dados) -> None:
+    PROGRESSO.update(dados)
+
+
+def _enviar(fabrica: sessionmaker, token: str | None, chat_id: str | None,
+            limite: int) -> tuple[int, bool, int]:
+    pend = avisos_pendentes(fabrica)
+    if not token or not chat_id:
+        if pend:
+            log.warning("%d avisos pendentes, mas o Telegram não está configurado", len(pend))
+        return 0, False, len(pend)
+
+    enviados = 0
+    falhou = False
+    for lic_id, int_id in pend[:limite]:
+        with fabrica() as sessao:
+            texto = formatar_aviso(sessao.get(Licitacao, lic_id), sessao.get(Interesse, int_id))
+        try:
+            enviar(token, int(chat_id), texto)
+        except TelegramError:
+            log.warning("envio falhou; os avisos serão tentados na próxima rodada")
+            falhou = True
+            break
+        marcar_notificada(fabrica, lic_id, int_id)
+        enviados += 1
+        time.sleep(PAUSA_ENVIO)
+
+    return enviados, falhou, len(pend) - enviados
+
+
+def _ciclo(fabrica: sessionmaker) -> dict:
+    modalidade = int(config_db.ler(fabrica, "modalidade", "6"))
+    uf = config_db.ler(fabrica, "uf") or None
+    token = config_db.ler(fabrica, "telegram_token")
+    chat_id = config_db.ler(fabrica, "telegram_chat_id")
+
+    _progresso(etapa="enviando")
+    enviados, falha_telegram, restantes = _enviar(
+        fabrica, token, chat_id, LIMITE_AVISOS,
+    )
+
+    _progresso(etapa="coletando")
+    coleta = coletar_novas(
+        fabrica, modalidade, uf, limite_ate=time.monotonic() + PRAZO_COLETA,
+        ao_progresso=lambda dia, pagina, total: _progresso(
+            etapa="coletando", dia=dia.strftime("%d/%m"), pagina=pagina, total=total,
+        ),
+    )
+    removidas = limpar_encerradas(fabrica)
+    cota = LIMITE_AVISOS - enviados
+    if cota and not falha_telegram:
+        novos_enviados, nova_falha, restantes = _enviar(
+            fabrica, token, chat_id, cota,
+        )
+        enviados += novos_enviados
+        falha_telegram = falha_telegram or nova_falha
+
+    restantes = len(avisos_pendentes(fabrica))
+    return {
+        "novas": coleta["novas"],
+        "removidas": removidas,
+        "enviados": enviados,
+        "restantes": restantes,
+        "falha_telegram": falha_telegram,
+        "coleta_completa": coleta["completa"],
+    }
+
+
+def executar_ciclo(fabrica: sessionmaker) -> dict:
+    if not TRAVA.acquire(blocking=False):
+        log.info("outra operação em andamento; ciclo adiado")
+        return {"adiado": True}
+    try:
+        config_db.gravar(fabrica, "ciclo_estado", "rodando")
+        config_db.gravar(fabrica, "ciclo_inicio", datetime.now().isoformat())
+        config_db.gravar(fabrica, "ciclo_erro", None)
+        try:
+            resumo = _ciclo(fabrica)
+            config_db.gravar(fabrica, "ciclo_fim", datetime.now().isoformat())
+            config_db.gravar(fabrica, "ciclo_resumo", json.dumps(resumo))
+            return resumo
+        except Exception as erro:
+            config_db.gravar(fabrica, "ciclo_erro", type(erro).__name__)
+            log.exception("ciclo falhou")
+            raise
+    finally:
+        try:
+            PROGRESSO.clear()
+            config_db.gravar(fabrica, "ciclo_estado", "ocioso")
+        finally:
+            TRAVA.release()
+
+
+def carregar_base(fabrica: sessionmaker) -> None:
+    with TRAVA:
+        config_db.gravar(fabrica, "carga_status", "rodando")
+        try:
+            modalidade = config_db.ler(fabrica, "modalidade", "6")
+            uf = config_db.ler(fabrica, "uf")
+            carga_inicial(fabrica, int(modalidade), uf or None)
+            config_db.gravar(fabrica, "carga_feita", "1")
+            config_db.gravar(fabrica, "carga_status", "ok")
+        except Exception:
+            log.exception("carga inicial de licitações falhou")
+            config_db.gravar(fabrica, "carga_status", "erro")

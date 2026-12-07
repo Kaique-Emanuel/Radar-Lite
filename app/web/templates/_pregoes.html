@@ -1,0 +1,61 @@
+{# Diálogo para consultar e administrar os pregões marcados pelo usuário. #}
+{% set c = config_atual() %}
+{% set aviso = mensagens_participacao.get(request.query_params.get('m')) %}
+<dialog id="modal-pregoes" class="modal" aria-labelledby="titulo-pregoes">
+  <header class="modal__topo">
+    <h2 id="titulo-pregoes">Meus pregões</h2>
+    <button type="button" class="modal__fechar" data-fechar-modal aria-label="Fechar">×</button>
+  </header>
+  <div class="modal__corpo">
+    {% if aviso %}<div class="aviso aviso--{{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
+    {% if pregoes %}
+      <div class="tabela-rolavel">
+        <table class="tabela">
+          <thead>
+            <tr>
+              <th>Pregão</th>
+              <th>Órgão</th>
+              <th>Sessão</th>
+              <th>Lembretes enviados</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for participacao, licitacao in pregoes %}
+              <tr>
+                <td>{{ licitacao.objeto[:120] }}{{ '...' if licitacao.objeto|length > 120 }}</td>
+                <td>{{ licitacao.orgao or '-' }}</td>
+                <td>{{ participacao.sessao_em.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td>
+                  {% if participacao.enviados %}
+                    {% for offset in participacao.enviados.split(',') %}
+                      {{ c.lembrete_opcoes.get(offset|int, offset) }}{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                  {% else %}
+                    Nenhum
+                  {% endif %}
+                </td>
+                <td>
+                  <form method="post" action="/participacoes/{{ participacao.id }}/editar" class="grade">
+                    <div>
+                      <label class="rotulo" for="sessao-{{ participacao.id }}">Data e hora da sessão</label>
+                      <input id="sessao-{{ participacao.id }}" type="datetime-local" name="sessao_em"
+                             class="campo" value="{{ participacao.sessao_em.strftime('%Y-%m-%dT%H:%M') }}" required>
+                    </div>
+                    <button class="btn btn--primario btn--pequeno" type="submit">Salvar</button>
+                  </form>
+                  <form method="post" action="/participacoes/{{ participacao.id }}/remover"
+                        data-confirmar="Remover este pregão da sua lista?">
+                    <button class="btn btn--perigo btn--pequeno" type="submit">Remover</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="aviso aviso--info">Você ainda não marcou nenhum pregão. Use o botão 'Vou participar' nas oportunidades.</div>
+    {% endif %}
+  </div>
+</dialog>

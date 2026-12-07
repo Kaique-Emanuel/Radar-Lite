@@ -1,0 +1,10 @@
+{# Seletor para filtrar oportunidades por interesse ativo. #}
+<form method="get">
+  <label class="rotulo" for="filtroInteresse">Filtrar por interesse</label>
+  <select id="filtroInteresse" name="interesse" class="campo" data-auto-enviar>
+    <option value="">Todos os interesses</option>
+    {% for i in ativos %}
+      <option value="{{ i.id }}" {{ 'selected' if i.id == selecionado }}>{{ i.termo }}</option>
+    {% endfor %}
+  </select>
+</form>
