@@ -28,6 +28,7 @@ class PaginaPublicacao:
     numero: int
     total: int
     itens: list[dict]
+    duracao_segundos: float = 0
 
 
 class LeitorPublicacoes:
@@ -55,6 +56,7 @@ class LeitorPublicacoes:
     def buscar(self, pagina: int) -> PaginaPublicacao:
         if self._client is None:
             raise RuntimeError("LeitorPublicacoes precisa estar aberto.")
+        inicio = time.perf_counter()
         if self._pagina_anterior:
             if self._houve_429:
                 self._pausa = min(self._pausa * 1.5, 6.0)
@@ -83,7 +85,9 @@ class LeitorPublicacoes:
         self._pagina_anterior = pagina
         total = int(dados.get("totalPaginas", 0))
         log.info("página %d/%d", pagina, total)
-        return PaginaPublicacao(pagina, total, dados["data"])
+        return PaginaPublicacao(
+            pagina, total, dados["data"], time.perf_counter() - inicio,
+        )
 
 
 def abrir_publicacoes(modalidade: int, data: str, uf: str | None = None,
@@ -135,7 +139,12 @@ def _paginar(caminho: str, params: dict, limite_ate: float | None = None,
     with httpx.Client(headers=HEADERS, timeout=30) as client:
         pagina = 1
         pausa = PAUSA
+        inicio_pagina = time.perf_counter()
         while True:
+            if pagina > 1:
+                if limite_ate is not None and time.monotonic() + pausa >= limite_ate:
+                    raise PrazoEsgotado
+                time.sleep(pausa)
             if limite_ate is not None and time.monotonic() >= limite_ate:
                 raise PrazoEsgotado
             dados, houve_429 = _get(
@@ -145,18 +154,18 @@ def _paginar(caminho: str, params: dict, limite_ate: float | None = None,
             )
             total = dados.get("totalPaginas", 0)
             log.info("página %d/%d", pagina, total)
+            itens = dados["data"]
+            duracao = time.perf_counter() - inicio_pagina
+            yield from itens
             if ao_pagina:
-                ao_pagina(pagina, total)
-            yield from dados["data"]
+                ao_pagina(pagina, total, itens, duracao)
             if pagina >= total:
                 break
             pagina += 1
             if houve_429:
                 pausa = min(pausa * 1.5, 6.0)
                 log.info("API pediu calma; pausa agora %.1fs", pausa)
-            if limite_ate is not None and time.monotonic() + pausa >= limite_ate:
-                raise PrazoEsgotado
-            time.sleep(pausa)
+            inicio_pagina = time.perf_counter()
 
 
 def buscar_propostas_abertas(modalidade: int, data_final: str, uf: str | None = None,

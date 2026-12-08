@@ -96,10 +96,11 @@ def _ids(fabrica):
 def test_initial_load_visits_each_selected_modality(monkeypatch, tmp_path):
     engine, fabrica = _fabrica(tmp_path)
     chamadas = []
-    monkeypatch.setattr(
-        coleta, "buscar_propostas_abertas",
-        lambda modalidade, *_: chamadas.append(modalidade) or [],
-    )
+    def buscar(modalidade, *_args, **_kwargs):
+        chamadas.append(modalidade)
+        return []
+
+    monkeypatch.setattr(coleta, "buscar_propostas_abertas", buscar)
     monkeypatch.setattr(coleta, "_gravar", lambda *_args, **_kwargs: ["novo"])
     try:
         assert coleta.carga_inicial(fabrica, [6, 8], "SP") == 2
@@ -108,10 +109,42 @@ def test_initial_load_visits_each_selected_modality(monkeypatch, tmp_path):
         engine.dispose()
 
 
+def test_initial_load_reports_each_completed_page(monkeypatch, tmp_path):
+    engine, fabrica = _fabrica(tmp_path)
+    progresso = ciclo.PROGRESSO
+    progresso.iniciar("carga")
+    progresso.definir_unidades([{
+        "id": "carga:8", "etapa": "carga", "modalidade_id": 8,
+        "modalidade": "Dispensa", "dia": None,
+    }])
+
+    def buscar(_modalidade, *_args, ao_pagina=None, **_kwargs):
+        primeiro = _item("um", "2026-01-03T10:00:00")
+        segundo = _item("dois", "2026-01-03T11:00:00")
+        yield primeiro
+        ao_pagina(1, 2, [primeiro], 0.4)
+        yield segundo
+        ao_pagina(2, 2, [segundo], 0.6)
+
+    monkeypatch.setattr(coleta, "buscar_propostas_abertas", buscar)
+    try:
+        assert coleta.carga_inicial(fabrica, [8], progresso=progresso) == 2
+        snapshot = progresso.snapshot()
+        assert snapshot["modalidade"] == "Dispensa"
+        assert snapshot["total_estimado"] == 2
+        assert snapshot["paginas_concluidas"] == 2
+        assert snapshot["recebidas"] == 2
+        assert snapshot["gravadas"] == 2
+        assert snapshot["duracoes_ultimas_paginas"] == [0.4, 0.6]
+    finally:
+        progresso.limpar()
+        engine.dispose()
+
+
 def test_initial_load_ignores_null_and_past_closing_dates(monkeypatch, tmp_path, caplog):
     engine, fabrica = _fabrica(tmp_path)
     caplog.set_level(logging.INFO, logger="app.core.coleta")
-    monkeypatch.setattr(coleta, "buscar_propostas_abertas", lambda *_: [
+    monkeypatch.setattr(coleta, "buscar_propostas_abertas", lambda *_, **__: [
         _item("sem-fim", "2026-01-03T10:00:00", None),
         _item("encerrada", "2026-01-03T11:00:00",
               (datetime.now() - timedelta(days=1)).isoformat()),
@@ -359,7 +392,10 @@ def test_historical_day_resumes_from_last_completed_page(monkeypatch, tmp_path):
 def test_base_loads_only_modalities_not_already_recorded(monkeypatch, tmp_path):
     engine, fabrica = _fabrica(tmp_path)
     chamadas = []
-    monkeypatch.setattr(ciclo, "carga_inicial", lambda _f, mods, _uf: chamadas.append(mods))
+    monkeypatch.setattr(
+        ciclo, "carga_inicial",
+        lambda _f, mods, _uf, **_kwargs: chamadas.append(mods),
+    )
     config_db.gravar(fabrica, "modalidades", "6,8")
     config_db.gravar(fabrica, "modalidade", "6")
     config_db.gravar(fabrica, "carga_modalidades", "6")

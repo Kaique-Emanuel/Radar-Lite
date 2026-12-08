@@ -9,7 +9,8 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.coleta import carga_inicial, coletar_novas, limpar_encerradas
 from app.core.matcher import avisos_pendentes, marcar_notificada
-from app.core.modalidades import ler_modalidades
+from app.core.modalidades import MODALIDADES, ler_modalidades
+from app.core.progresso import PROGRESSO
 from app.core.telegram import TelegramError, enviar, formatar_aviso
 from app.storage import config_db
 from app.storage.models import Interesse, Licitacao
@@ -19,11 +20,6 @@ PAUSA_ENVIO = 1.1  # o Telegram recomenda no máximo ~1 mensagem por segundo por
 LIMITE_AVISOS = 15
 PRAZO_COLETA = 480
 TRAVA = threading.Lock()
-PROGRESSO: dict = {}
-
-
-def _progresso(**dados) -> None:
-    PROGRESSO.update(dados)
 
 
 def _enviar(fabrica: sessionmaker, token: str | None, chat_id: str | None,
@@ -58,21 +54,20 @@ def _ciclo(fabrica: sessionmaker) -> dict:
     token = config_db.ler(fabrica, "telegram_token")
     chat_id = config_db.ler(fabrica, "telegram_chat_id")
 
-    _progresso(etapa="enviando")
+    PROGRESSO.mudar_etapa("enviando")
     enviados, falha_telegram, restantes = _enviar(
         fabrica, token, chat_id, LIMITE_AVISOS,
     )
 
-    _progresso(etapa="coletando")
+    PROGRESSO.mudar_etapa("coletando")
     coleta = coletar_novas(
         fabrica, modalidades, uf, limite_ate=time.monotonic() + PRAZO_COLETA,
-        ao_progresso=lambda dia, pagina, total: _progresso(
-            etapa="coletando", dia=dia.strftime("%d/%m"), pagina=pagina, total=total,
-        ),
+        progresso=PROGRESSO,
     )
     removidas = limpar_encerradas(fabrica)
     cota = LIMITE_AVISOS - enviados
     if cota and not falha_telegram:
+        PROGRESSO.mudar_etapa("enviando")
         novos_enviados, nova_falha, restantes = _enviar(
             fabrica, token, chat_id, cota,
         )
@@ -94,6 +89,7 @@ def executar_ciclo(fabrica: sessionmaker) -> dict:
     if not TRAVA.acquire(blocking=False):
         log.info("outra operação em andamento; ciclo adiado")
         return {"adiado": True}
+    PROGRESSO.iniciar("enviando")
     try:
         config_db.gravar(fabrica, "ciclo_estado", "rodando")
         config_db.gravar(fabrica, "ciclo_inicio", datetime.now().isoformat())
@@ -109,7 +105,7 @@ def executar_ciclo(fabrica: sessionmaker) -> dict:
             raise
     finally:
         try:
-            PROGRESSO.clear()
+            PROGRESSO.limpar()
             config_db.gravar(fabrica, "ciclo_estado", "ocioso")
         finally:
             TRAVA.release()
@@ -117,8 +113,9 @@ def executar_ciclo(fabrica: sessionmaker) -> dict:
 
 def carregar_base(fabrica: sessionmaker) -> None:
     with TRAVA:
-        config_db.gravar(fabrica, "carga_status", "rodando")
+        PROGRESSO.iniciar("carga")
         try:
+            config_db.gravar(fabrica, "carga_status", "rodando")
             modalidades = ler_modalidades(fabrica)
             modalidades_carregadas = config_db.ler(fabrica, "carga_modalidades")
             uf = config_db.ler(fabrica, "uf")
@@ -136,8 +133,22 @@ def carregar_base(fabrica: sessionmaker) -> None:
                 carregadas = []
             faltantes = [modalidade for modalidade in modalidades
                          if modalidade not in carregadas]
+            PROGRESSO.definir_unidades([
+                {
+                    "id": f"carga:{modalidade}",
+                    "etapa": "carga",
+                    "modalidade_id": modalidade,
+                    "modalidade": (
+                        MODALIDADES.get(str(modalidade), str(modalidade))
+                    ),
+                    "dia": None,
+                }
+                for modalidade in faltantes
+            ])
             for modalidade in faltantes:
-                carga_inicial(fabrica, [modalidade], uf or None)
+                carga_inicial(
+                    fabrica, [modalidade], uf or None, progresso=PROGRESSO,
+                )
                 carregadas.append(modalidade)
                 config_db.gravar(
                     fabrica, "carga_modalidades",
@@ -154,3 +165,5 @@ def carregar_base(fabrica: sessionmaker) -> None:
         except Exception:
             log.exception("carga inicial de licitações falhou")
             config_db.gravar(fabrica, "carga_status", "erro")
+        finally:
+            PROGRESSO.limpar()

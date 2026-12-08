@@ -11,6 +11,7 @@ from app.core.pncp import (
     PNCPError, PaginaPublicacao, PrazoEsgotado, abrir_publicacoes,
     buscar_propostas_abertas, buscar_publicacoes,
 )
+from app.core.progresso import Progresso, nome_modalidade
 from app.core.texto import normalizar
 from app.storage import config_db
 from app.storage.models import Licitacao, Notificacao, Participacao
@@ -147,13 +148,27 @@ def _gravar(fabrica: sessionmaker, itens, ignorar_encerradas: bool = False,
 
 
 def carga_inicial(fabrica: sessionmaker, modalidades: list[int],
-                  uf: str | None = None) -> int:
+                  uf: str | None = None,
+                  progresso: Progresso | None = None) -> int:
     """Grava as contratações com propostas abertas. NÃO gera notificações."""
     data_final = (date.today() + timedelta(days=JANELA_PROPOSTAS_DIAS)).strftime("%Y%m%d")
     novos = 0
     ignoradas = _novas_ignoradas()
     for modalidade in modalidades:
-        itens = buscar_propostas_abertas(modalidade, data_final, uf)
+        unidade_id = f"carga:{modalidade}"
+        if progresso:
+            progresso.ativar(unidade_id)
+
+        def ao_pagina(pagina, total, itens_pagina, duracao):
+            if progresso:
+                progresso.registrar_pagina(
+                    unidade_id, pagina, total, len(itens_pagina),
+                    _contar_gravaveis(itens_pagina), duracao,
+                )
+
+        itens = buscar_propostas_abertas(
+            modalidade, data_final, uf, ao_pagina=ao_pagina,
+        )
         novos += len(_gravar(
             fabrica, itens, ignorar_encerradas=True,
             visto_em=datetime(2000, 1, 1), ignoradas=ignoradas,
@@ -247,13 +262,30 @@ def _receber_pagina(
     contadores: dict[str, int],
     ao_progresso,
     atualizar_cursor: bool,
+    unidade_id: str | None = None,
+    progresso: Progresso | None = None,
 ) -> None:
     contadores["paginas"] += 1
     contadores["itens"] += len(pagina.itens)
     if atualizar_cursor:
         _atualizar_cursor(fabrica, modalidade, uf, dia, pagina.itens)
+    if progresso and unidade_id:
+        progresso.descobrir_total(unidade_id, pagina.total, pagina.numero)
     if ao_progresso:
         ao_progresso(dia, pagina.numero, pagina.total)
+
+
+def _contar_gravaveis(itens: list[dict]) -> int:
+    agora = datetime.now()
+    ids = {
+        item.get("numeroControlePNCP")
+        for item in itens
+        if (
+            (fim := _data(item.get("dataEncerramentoProposta"))) is not None
+            and fim >= agora
+        )
+    }
+    return len(ids)
 
 
 def _processar_pagina(
@@ -262,22 +294,28 @@ def _processar_pagina(
     contadores: dict[str, int],
     ignoradas: dict[str, int],
     visto_em: datetime | None = None,
+    progresso: Progresso | None = None,
+    unidade_id: str | None = None,
 ) -> int:
     antes = sum(ignoradas.values())
-    contadores["gravados"] += sum(
-        1 for item in pagina.itens
-        if (
-            (fim := _data(item.get("dataEncerramentoProposta"))) is not None
-            and fim >= datetime.now()
-        )
-    )
+    gravadas = _contar_gravaveis(pagina.itens)
+    contadores["gravados"] += gravadas
     novos = _gravar(
         fabrica, pagina.itens, ignorar_encerradas=True,
         visto_em=visto_em, ignoradas=ignoradas,
     )
     contadores["ignorados"] += sum(ignoradas.values()) - antes
     contadores["novas"] += len(novos)
+    if progresso and unidade_id:
+        progresso.registrar_pagina(
+            unidade_id, pagina.numero, pagina.total, len(pagina.itens),
+            gravadas, pagina.duracao_segundos,
+        )
     return len(novos)
+
+
+def _unidade_coleta(dia: date, modalidade: int) -> str:
+    return f"coleta:{dia.isoformat()}:{modalidade}"
 
 
 def _registrar_resumo(modalidade: int, uf: str | None, dia: date, modo: str,
@@ -298,6 +336,7 @@ def _coletar_dia_fechado(
     dia: date,
     limite_ate: float | None,
     ao_progresso=None,
+    progresso: Progresso | None = None,
 ) -> int:
     """Reconcilia integralmente um dia encerrado, retomando após a última página."""
     chave = _chave(modalidade, uf, "recuperacao")
@@ -307,12 +346,16 @@ def _coletar_dia_fechado(
     modo = "recuperação" if estado.get("dia") == dia.isoformat() else "completa"
     contadores = _resumo_contadores()
     ignoradas = _novas_ignoradas()
+    unidade_id = _unidade_coleta(dia, modalidade)
+    if progresso:
+        progresso.ativar(unidade_id)
     try:
         with abrir_publicacoes(modalidade, dia.strftime("%Y%m%d"), uf, limite_ate) as leitor:
             primeira = leitor.buscar(1)
             _receber_pagina(
                 primeira, dia, modalidade, uf, fabrica, contadores,
                 ao_progresso, atualizar_cursor=False,
+                unidade_id=unidade_id, progresso=progresso,
             )
             total = primeira.total
             mesma_varredura = (
@@ -336,6 +379,7 @@ def _coletar_dia_fechado(
                     _receber_pagina(
                         pagina, dia, modalidade, uf, fabrica, contadores,
                         ao_progresso, atualizar_cursor=False,
+                        unidade_id=unidade_id, progresso=progresso,
                     )
                 if pagina.total != total:
                     reinicios += 1
@@ -361,6 +405,7 @@ def _coletar_dia_fechado(
                 _processar_pagina(
                     fabrica, pagina, contadores, ignoradas,
                     visto_em=None,
+                    progresso=progresso, unidade_id=unidade_id,
                 )
                 ultima = proxima
                 _gravar_estado(fabrica, chave, {
@@ -390,6 +435,8 @@ def _varrer_dia_atual_completo(
     ignoradas: dict[str, int],
     ao_progresso,
     limite_ate: float | None,
+    progresso: Progresso | None,
+    unidade_id: str,
     iniciar_pagina: int = 1,
 ) -> None:
     """Fallback seguro para uma varredura completa do dia atual."""
@@ -401,7 +448,10 @@ def _varrer_dia_atual_completo(
     pagina_numero = 1 if iniciar_pagina <= 1 else iniciar_pagina
     pagina_cache = {1: primeira} if primeira.total == total else {}
     if pagina_numero > 1:
-        _processar_pagina(fabrica, primeira, contadores, ignoradas)
+        _processar_pagina(
+            fabrica, primeira, contadores, ignoradas,
+            progresso=progresso, unidade_id=unidade_id,
+        )
     reinicios = 0
     while pagina_numero <= total:
         if limite_ate is not None and time.monotonic() >= limite_ate:
@@ -412,6 +462,7 @@ def _varrer_dia_atual_completo(
             _receber_pagina(
                 pagina, dia, modalidade, uf, fabrica, contadores,
                 ao_progresso, atualizar_cursor=True,
+                unidade_id=unidade_id, progresso=progresso,
             )
         if pagina.total != total:
             reinicios += 1
@@ -425,7 +476,10 @@ def _varrer_dia_atual_completo(
                 "proxima": 1, "total": total, "fronteira": None,
             })
             continue
-        _processar_pagina(fabrica, pagina, contadores, ignoradas)
+        _processar_pagina(
+            fabrica, pagina, contadores, ignoradas,
+            progresso=progresso, unidade_id=unidade_id,
+        )
         pagina_numero += 1
         _gravar_estado(fabrica, chave, {
             "dia": dia.isoformat(), "modo": "completa",
@@ -441,14 +495,26 @@ def _coletar_dia_atual(
     dia: date,
     limite_ate: float | None,
     ao_progresso=None,
+    progresso: Progresso | None = None,
 ) -> int:
     """Varre o dia atual de trás para frente, parando com sobreposição segura."""
     contadores = _resumo_contadores()
     ignoradas = _novas_ignoradas()
     chave = _chave(modalidade, uf, "incremental")
+    unidade_id = _unidade_coleta(dia, modalidade)
+    if progresso:
+        progresso.ativar(unidade_id)
     estado = _ler_estado(fabrica, chave) or {}
     modo_config = config_db.ler(fabrica, "coleta_modo", "incremental")
     modo = "completa"
+
+    def varrer_completo(total: int, iniciar_pagina: int = 1) -> None:
+        _varrer_dia_atual_completo(
+            fabrica, leitor, primeira, modalidade, uf, dia, total,
+            contadores, ignoradas, ao_progresso, limite_ate,
+            progresso, unidade_id, iniciar_pagina,
+        )
+
     try:
         with abrir_publicacoes(modalidade, dia.strftime("%Y%m%d"), uf, limite_ate) as leitor:
             cursor_anterior = _ler_cursor(fabrica, modalidade, uf, dia)
@@ -471,6 +537,7 @@ def _coletar_dia_atual(
             _receber_pagina(
                 primeira, dia, modalidade, uf, fabrica, contadores,
                 ao_progresso, atualizar_cursor=True,
+                unidade_id=unidade_id, progresso=progresso,
             )
             total = primeira.total
             if total == 0:
@@ -494,20 +561,14 @@ def _coletar_dia_atual(
 
             if modo_config == "completa":
                 modo = "completa"
-                _varrer_dia_atual_completo(
-                    fabrica, leitor, primeira, modalidade, uf, dia, total,
-                    contadores, ignoradas, ao_progresso, limite_ate,
-                )
+                varrer_completo(total)
                 return contadores["novas"]
 
             if retomando_completa:
                 modo = "completa"
-                _varrer_dia_atual_completo(
-                    fabrica, leitor, primeira, modalidade, uf, dia, total,
-                    contadores, ignoradas, ao_progresso, limite_ate,
-                    iniciar_pagina=(
-                        int(estado.get("proxima", 1)) if total_igual else 1
-                    ),
+                varrer_completo(
+                    total,
+                    int(estado.get("proxima", 1)) if total_igual else 1,
                 )
                 return contadores["novas"]
 
@@ -518,18 +579,12 @@ def _coletar_dia_atual(
                     modalidade, uf or "Todos", dia.isoformat(),
                 )
                 modo = "completa"
-                _varrer_dia_atual_completo(
-                    fabrica, leitor, primeira, modalidade, uf, dia, total,
-                    contadores, ignoradas, ao_progresso, limite_ate,
-                )
+                varrer_completo(total)
                 return contadores["novas"]
 
             if cursor_atual is None and not (total_igual and estado.get("modo") == "incremental"):
                 modo = "completa"
-                _varrer_dia_atual_completo(
-                    fabrica, leitor, primeira, modalidade, uf, dia, total,
-                    contadores, ignoradas, ao_progresso, limite_ate,
-                )
+                varrer_completo(total)
                 return contadores["novas"]
 
             if modo_config != "completa":
@@ -547,6 +602,7 @@ def _coletar_dia_atual(
                 _receber_pagina(
                     ultima, dia, modalidade, uf, fabrica, contadores,
                     ao_progresso, atualizar_cursor=True,
+                    unidade_id=unidade_id, progresso=progresso,
                 )
                 cache[total] = ultima
                 if ultima.total != total:
@@ -556,10 +612,7 @@ def _coletar_dia_atual(
                         modalidade, uf or "Todos", dia.isoformat(), total, ultima.total,
                     )
                     modo = "completa"
-                    _varrer_dia_atual_completo(
-                        fabrica, leitor, primeira, modalidade, uf, dia, ultima.total,
-                        contadores, ignoradas, ao_progresso, limite_ate,
-                    )
+                    varrer_completo(ultima.total)
                     return contadores["novas"]
 
             datas_inicio = _datas_pagina(primeira)
@@ -589,20 +642,14 @@ def _coletar_dia_atual(
                     ordem_ok, cursor_adiantado,
                 )
                 modo = "completa"
-                _varrer_dia_atual_completo(
-                    fabrica, leitor, primeira, modalidade, uf, dia, total,
-                    contadores, ignoradas, ao_progresso, limite_ate,
-                )
+                varrer_completo(total)
                 return contadores["novas"]
 
             modo = "incremental"
             fronteira = _data(estado.get("fronteira")) if total_igual else cursor_atual
             if fronteira is None:
                 modo = "completa"
-                _varrer_dia_atual_completo(
-                    fabrica, leitor, primeira, modalidade, uf, dia, total,
-                    contadores, ignoradas, ao_progresso, limite_ate,
-                )
+                varrer_completo(total)
                 return contadores["novas"]
 
             proxima = int(estado.get("proxima", total)) if total_igual else total
@@ -610,7 +657,10 @@ def _coletar_dia_atual(
             if proxima > total:
                 proxima = total
             if proxima < total:
-                _processar_pagina(fabrica, ultima, contadores, ignoradas)
+                _processar_pagina(
+                    fabrica, ultima, contadores, ignoradas,
+                    progresso=progresso, unidade_id=unidade_id,
+                )
             _gravar_estado(fabrica, chave, {
                 "dia": dia.isoformat(), "modo": "incremental",
                 "proxima": proxima, "total": total,
@@ -626,6 +676,7 @@ def _coletar_dia_atual(
                     _receber_pagina(
                         pagina, dia, modalidade, uf, fabrica, contadores,
                         ao_progresso, atualizar_cursor=True,
+                        unidade_id=unidade_id, progresso=progresso,
                     )
                 if pagina.total != total:
                     log.warning(
@@ -634,10 +685,7 @@ def _coletar_dia_atual(
                         modalidade, uf or "Todos", dia.isoformat(), total, pagina.total,
                     )
                     modo = "completa"
-                    _varrer_dia_atual_completo(
-                        fabrica, leitor, primeira, modalidade, uf, dia, pagina.total,
-                        contadores, ignoradas, ao_progresso, limite_ate,
-                    )
+                    varrer_completo(pagina.total)
                     return contadores["novas"]
                 datas = _datas_pagina(pagina)
                 datas_superiores = _datas_pagina(pagina_superior)
@@ -658,13 +706,13 @@ def _coletar_dia_atual(
                         modalidade, uf or "Todos", dia.isoformat(), pagina_numero,
                     )
                     modo = "completa"
-                    _varrer_dia_atual_completo(
-                        fabrica, leitor, primeira, modalidade, uf, dia, total,
-                        contadores, ignoradas, ao_progresso, limite_ate,
-                    )
+                    varrer_completo(total)
                     return contadores["novas"]
 
-                _processar_pagina(fabrica, pagina, contadores, ignoradas)
+                _processar_pagina(
+                    fabrica, pagina, contadores, ignoradas,
+                    progresso=progresso, unidade_id=unidade_id,
+                )
                 _gravar_estado(fabrica, chave, {
                     "dia": dia.isoformat(), "modo": "incremental",
                     "proxima": pagina_numero - 1, "total": total,
@@ -678,7 +726,10 @@ def _coletar_dia_atual(
                 pagina_numero -= 1
 
             if not parou_na_fronteira:
-                _processar_pagina(fabrica, primeira, contadores, ignoradas)
+                _processar_pagina(
+                    fabrica, primeira, contadores, ignoradas,
+                    progresso=progresso, unidade_id=unidade_id,
+                )
             _gravar_estado(fabrica, chave, None)
     finally:
         _registrar_resumo(modalidade, uf, dia, modo, contadores)
@@ -686,26 +737,41 @@ def _coletar_dia_atual(
 
 
 def coletar_novas(fabrica: sessionmaker, modalidades: list[int], uf: str | None = None,
-                  limite_ate: float | None = None, ao_progresso=None) -> dict:
+                  limite_ate: float | None = None, ao_progresso=None,
+                  progresso: Progresso | None = None) -> dict:
     """Coleta dias encerrados integralmente e o dia atual com parada incremental."""
     hoje = date.today()
     inicio = inicio_da_coleta(config_db.ler(fabrica, "coleta_ate"), hoje)
     novas = 0
     dias_tentados = 0
     completa = True
+    dias = [inicio + timedelta(days=offset) for offset in range((hoje - inicio).days + 1)]
+    if progresso:
+        progresso.definir_unidades([
+            {
+                "id": _unidade_coleta(dia, modalidade),
+                "etapa": "recuperacao" if dia < hoje else "coletando",
+                "modalidade_id": modalidade,
+                "modalidade": nome_modalidade(modalidade),
+                "dia": dia.strftime("%d/%m") if dia < hoje else "hoje",
+            }
+            for dia in dias
+            for modalidade in modalidades
+        ])
 
-    for offset in range((hoje - inicio).days + 1):
-        dia = inicio + timedelta(days=offset)
+    for dia in dias:
         dias_tentados += 1
         for modalidade in modalidades:
             try:
                 if dia < hoje:
                     novas += _coletar_dia_fechado(
                         fabrica, modalidade, uf, dia, limite_ate, ao_progresso,
+                        progresso,
                     )
                 else:
                     novas += _coletar_dia_atual(
                         fabrica, modalidade, uf, dia, limite_ate, ao_progresso,
+                        progresso,
                     )
             except (PrazoEsgotado, PNCPError) as erro:
                 log.warning(

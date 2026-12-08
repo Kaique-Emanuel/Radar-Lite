@@ -2,7 +2,8 @@ import json
 
 from fastapi import APIRouter, Request
 
-from app.core.ciclo import PROGRESSO, TRAVA
+from app.core.ciclo import TRAVA
+from app.core.progresso import PROGRESSO
 from app.estado import Fabrica
 from app.storage import config_db
 
@@ -18,10 +19,6 @@ def status_ciclo(request: Request):
         resumo = None
 
     estado = "rodando" if TRAVA.locked() else "ocioso"
-    progresso = {
-        chave: valor for chave, valor in dict(PROGRESSO).items()
-        if isinstance(valor, (str, int))
-    }
     return {
         "estado": estado,
         "inicio": config_db.ler(Fabrica, "ciclo_inicio"),
@@ -30,7 +27,11 @@ def status_ciclo(request: Request):
         "erro": config_db.ler(Fabrica, "ciclo_erro"),
         "proxima": request.app.state.proxima_execucao(),
         "carga": config_db.ler(Fabrica, "carga_status"),
-        "progresso": progresso,
+        "carga_pendente": (
+            config_db.ler(Fabrica, "busca_definida") == "1"
+            and config_db.ler(Fabrica, "carga_feita") != "1"
+        ),
+        "progresso": PROGRESSO.snapshot(),
     }
 
 
