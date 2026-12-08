@@ -5,12 +5,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core import ciclo
+from app.core import progresso as progresso_modulo
 from app.core.progresso import (
     PROGRESSO,
     Progresso,
     calcular_eta,
     calcular_percentual,
     formatar_numero_pt_br,
+    limite_sem_progresso,
 )
 from app.storage.models import Base
 
@@ -32,6 +34,34 @@ def test_eta_uses_ceiling_average_and_includes_minimum_for_unknown_units():
 
 def test_eta_waits_for_three_page_samples():
     assert calcular_eta([20, 21], paginas_restantes=5) is None
+
+
+def test_stall_threshold_uses_recent_latency_with_three_minute_floor():
+    assert limite_sem_progresso([]) == 180
+    assert limite_sem_progresso([29] * 8) == 180
+    assert limite_sem_progresso([40] * 8) == 240
+
+
+def test_long_operation_with_recent_pages_does_not_report_stall(monkeypatch):
+    agora = [100.0]
+    monkeypatch.setattr(progresso_modulo.time, "monotonic", lambda: agora[0])
+    progresso = Progresso()
+    progresso.iniciar("carga")
+    progresso.definir_unidades([{
+        "id": "carga:6", "etapa": "carga", "modalidade_id": 6,
+        "modalidade": "Pregão eletrônico", "dia": None,
+    }])
+
+    for pagina in range(1, 1001):
+        agora[0] += 29
+        progresso.registrar_pagina("carga:6", pagina, 1000, 50, 45, 29)
+    agora[0] += 30
+
+    snapshot = progresso.snapshot()
+    assert snapshot["segundos_sem_progresso"] == 30
+    assert snapshot["limite_sem_progresso_segundos"] == 180
+    assert snapshot["paginas_concluidas"] == 1000
+    assert snapshot["instante_inicio"] is not None
 
 
 def test_snapshot_tracks_known_totals_and_unknown_remaining_units():

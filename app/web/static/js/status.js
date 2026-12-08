@@ -2,19 +2,18 @@
   const painel = document.getElementById('painel-status');
   const texto = document.getElementById('status-texto');
   const botao = painel?.querySelector('[data-acao="atualizar-agora"]');
+  const botaoTentarCarga = painel?.querySelector('[data-acao="tentar-carga"]');
   const widgets = [...document.querySelectorAll('[data-status-widget]')];
   if (!painel || !texto || !botao) {
     return;
   }
 
   const numero = new Intl.NumberFormat('pt-BR');
-  const TEMPO_LIMITE = 15 * 60 * 1000;
   const TEMPO_ESPERA_INICIO = 30 * 1000;
   let consultando = false;
   let operacaoVista = false;
   let aguardandoManual = false;
   let inicioManual = null;
-  let inicioOperacao = null;
   let polling = false;
 
   function dataLocal(valor, opcoes) {
@@ -27,6 +26,30 @@
 
   function formatarQuantidade(valor) {
     return numero.format(Math.max(0, Number(valor) || 0));
+  }
+
+  function textoRetentativa(status) {
+    const instante = status.carga_proxima_tentativa
+      ? new Date(status.carga_proxima_tentativa).getTime()
+      : NaN;
+    if (!Number.isFinite(instante)) {
+      return '';
+    }
+    const segundos = Math.max(0, Math.ceil((instante - Date.now()) / 1000));
+    const minutos = Math.ceil(segundos / 60);
+    const espera = minutos > 0
+      ? `${formatarQuantidade(minutos)} min`
+      : 'menos de 1 min';
+    const tentativa = Number(status.carga_tentativa) || 1;
+    return ` Tentando de novo em ${espera} (tentativa ${formatarQuantidade(tentativa)}).`;
+  }
+
+  function exibirBotaoTentarCarga(exibir) {
+    if (!botaoTentarCarga) {
+      return;
+    }
+    botaoTentarCarga.hidden = !exibir;
+    botaoTentarCarga.style.display = exibir ? '' : 'none';
   }
 
   function textoEta(progresso) {
@@ -126,22 +149,37 @@
     if (ativo) {
       operacaoVista = true;
       aguardandoManual = false;
-      if (inicioOperacao === null) {
-        const instante = progresso.instante_inicio || status.inicio;
-        const convertido = instante ? new Date(instante).getTime() : NaN;
-        inicioOperacao = Number.isFinite(convertido) ? convertido : Date.now();
-      }
-      const demorando = Date.now() - inicioOperacao > TEMPO_LIMITE;
+      const semProgresso = Number(progresso.segundos_sem_progresso) || 0;
+      const limite = Math.max(
+        180,
+        Number(progresso.limite_sem_progresso_segundos) || 180,
+      );
+      const demorando = progresso.etapa !== 'enviando' && semProgresso >= limite;
+      const minutos = Math.ceil(semProgresso / 60);
       texto.textContent = demorando
-        ? 'A operação está demorando. Se continuar, reinicie o programa.'
+        ? `O PNCP está sem resposta há ${formatarQuantidade(minutos)} `
+          + `min. O Radar continua tentando; não precisa reiniciar.`
         : 'Operação em andamento.';
-      botao.disabled = !demorando;
+      botao.disabled = true;
+      botao.textContent = 'Há uma operação em andamento';
+      exibirBotaoTentarCarga(false);
       atualizarWidgets(progresso, true, false);
       return;
     }
 
-    inicioOperacao = null;
     botao.disabled = false;
+    botao.textContent = 'Atualizar agora';
+    if (status.carga === 'erro') {
+      atualizarWidgets(progresso, false, false);
+      texto.textContent = `A carga inicial falhou: ${status.carga_erro || 'erro não informado'}.`
+        + textoRetentativa(status);
+      if (botaoTentarCarga) {
+        exibirBotaoTentarCarga(true);
+        botaoTentarCarga.disabled = false;
+      }
+      return;
+    }
+    exibirBotaoTentarCarga(false);
     if (aguardandoCarga) {
       texto.textContent = 'A carga inicial está começando...';
       atualizarWidgets(progresso, false, true);
@@ -149,10 +187,8 @@
     }
 
     atualizarWidgets(progresso, false, false);
-    if (status.carga === 'erro' || status.erro) {
-      texto.textContent = status.carga === 'erro'
-        ? 'A carga inicial falhou. Salve as Configurações de novo para tentar outra vez.'
-        : 'A última verificação falhou. Tente de novo.';
+    if (status.erro) {
+      texto.textContent = `A última verificação falhou: ${status.erro}. Tente de novo.`;
       return;
     }
 
@@ -196,6 +232,10 @@
       if (ativo) {
         polling = true;
         window.setTimeout(consultarStatus, 1500);
+      } else if (status.carga === 'erro') {
+        polling = false;
+        aguardandoManual = false;
+        window.setTimeout(consultarStatus, 3000);
       } else if (status.carga_pendente || (
         aguardandoManual && Date.now() - inicioManual < TEMPO_ESPERA_INICIO
       )) {
@@ -247,6 +287,28 @@
     } catch (erro) {
       texto.textContent = 'Não foi possível iniciar a verificação.';
       botao.disabled = false;
+    }
+  });
+
+  botaoTentarCarga?.addEventListener('click', async () => {
+    botaoTentarCarga.disabled = true;
+    texto.textContent = 'Solicitando nova tentativa da carga...';
+    try {
+      const resposta = await fetch('/ciclo/carga/tentar', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const resultado = await resposta.json();
+      if (!resposta.ok || !resultado.iniciado) {
+        throw new Error(resultado.erro || 'Não foi possível iniciar a carga.');
+      }
+      polling = true;
+      window.setTimeout(consultarStatus, 1500);
+    } catch (falha) {
+      texto.textContent = falha instanceof Error
+        ? falha.message
+        : 'Não foi possível iniciar a carga.';
+      botaoTentarCarga.disabled = false;
     }
   });
 

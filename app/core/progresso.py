@@ -1,6 +1,7 @@
 """Modelo thread-safe do progresso das operações longas."""
 import math
 import threading
+import time
 from collections import deque
 from contextlib import contextmanager
 from datetime import datetime
@@ -9,6 +10,16 @@ from app.core.modalidades import MODALIDADES
 
 AMOSTRAS_ETA = 3
 JANELA_DURACOES = 8
+LIMITE_SEM_PROGRESSO_SEGUNDOS = 180
+
+
+def limite_sem_progresso(duracoes: list[float] | tuple[float, ...]) -> int:
+    """Adapta o alerta à latência recente, sem disparar antes de três minutos."""
+    validas = [duracao for duracao in duracoes if duracao > 0]
+    if not validas:
+        return LIMITE_SEM_PROGRESSO_SEGUNDOS
+    media = sum(validas) / len(validas)
+    return max(LIMITE_SEM_PROGRESSO_SEGUNDOS, math.ceil(6 * media))
 
 
 def calcular_percentual(
@@ -63,12 +74,14 @@ class Progresso:
         self._recebidas = 0
         self._gravadas = 0
         self._percentual = 0.0
+        self._ultimo_progresso = None
 
     def iniciar(self, etapa: str) -> None:
         with self._lock:
             self._limpar_sem_lock()
             self._etapa = etapa
             self._inicio = datetime.now().astimezone().isoformat()
+            self._ultimo_progresso = time.monotonic()
 
     @contextmanager
     def operacao(self, etapa: str):
@@ -143,6 +156,7 @@ class Progresso:
                 self._gravadas += max(gravadas, 0)
             if duracao > 0:
                 self._duracoes.append(duracao)
+            self._ultimo_progresso = time.monotonic()
             self._atualizar_percentual_sem_lock()
 
     def _totais_sem_lock(self) -> tuple[int, int, int]:
@@ -172,6 +186,10 @@ class Progresso:
             eta = calcular_eta(
                 list(self._duracoes), restante, desconhecidas,
             )
+            segundos_sem_progresso = (
+                max(0, int(time.monotonic() - self._ultimo_progresso))
+                if self._ultimo_progresso is not None else 0
+            )
             return {
                 "etapa": self._etapa,
                 "modalidade_id": atual.get("modalidade_id") if atual else None,
@@ -187,6 +205,10 @@ class Progresso:
                 "gravadas": self._gravadas,
                 "instante_inicio": self._inicio,
                 "duracoes_ultimas_paginas": list(self._duracoes),
+                "segundos_sem_progresso": segundos_sem_progresso,
+                "limite_sem_progresso_segundos": limite_sem_progresso(
+                    list(self._duracoes),
+                ),
                 "percentual": self._percentual,
                 "eta_segundos": eta,
                 "eta_pelo_menos": bool(desconhecidas),
