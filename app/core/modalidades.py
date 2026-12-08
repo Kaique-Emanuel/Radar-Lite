@@ -3,9 +3,11 @@ from sqlalchemy.orm import sessionmaker
 from app.storage import config_db
 
 MODALIDADES = {
-    "6": "Pregão eletrônico",
+    "6": "Pregão - Eletrônico",
     "8": "Dispensa",
+    "4": "Concorrência - Eletrônica",
     "12": "Credenciamento",
+    "9": "Inexigibilidade",
 }
 
 

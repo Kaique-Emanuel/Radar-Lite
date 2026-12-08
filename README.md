@@ -48,6 +48,9 @@ Na primeira busca, o Radar carrega as contratações com propostas abertas (jane
 **sem gerar avisos**, para não inundar o Telegram. Depois disso, só o que for publicado
 a partir dali dispara alerta.
 
+Modalidades disponíveis: Pregão - Eletrônico, Dispensa, Concorrência - Eletrônica,
+Credenciamento e Inexigibilidade. Marcar mais modalidades deixa a primeira busca mais demorada.
+
 ## Stack
 
 Python 3.12 · FastAPI · Uvicorn · SQLAlchemy (SQLite) · APScheduler · httpx · Jinja2 ·
@@ -138,6 +141,7 @@ app/
 - [x] Versão exibida na interface e endpoint de saúde
 - [x] Migrações versionadas e backup do banco antes de atualizar o schema
 - [x] Seleção de múltiplas modalidades e carga incremental sem repetir modalidades já carregadas
+- [x] Ampliação para as cinco modalidades confirmadas na API do PNCP
 - [x] Testes automatizados para as regras da Fase 1
 
 ## Licença

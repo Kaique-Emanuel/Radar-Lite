@@ -1,7 +1,17 @@
 import pytest
 
-from app.core.modalidades import ler_modalidades
+from app.core.modalidades import MODALIDADES, ler_modalidades
 from app.storage import config_db
+
+
+def test_exposes_all_five_verified_modalities_in_ui_order():
+    assert list(MODALIDADES.items()) == [
+        ("6", "Pregão - Eletrônico"),
+        ("8", "Dispensa"),
+        ("4", "Concorrência - Eletrônica"),
+        ("12", "Credenciamento"),
+        ("9", "Inexigibilidade"),
+    ]
 
 
 def test_uses_legacy_modality_when_list_is_not_configured(session_factory):
@@ -11,9 +21,9 @@ def test_uses_legacy_modality_when_list_is_not_configured(session_factory):
 
 
 def test_reads_multiple_modalities(session_factory):
-    config_db.gravar(session_factory, "modalidades", "6,8")
+    config_db.gravar(session_factory, "modalidades", "6,8,4,12,9")
 
-    assert ler_modalidades(session_factory) == [6, 8]
+    assert ler_modalidades(session_factory) == [6, 8, 4, 12, 9]
 
 
 @pytest.mark.parametrize("valor", ["", "6,", "6,6", "6,99", "abc"])
