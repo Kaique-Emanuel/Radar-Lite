@@ -20,7 +20,36 @@ def _adicionar_link_sistema(conexao: Connection) -> None:
         )
 
 
-MIGRACOES = [_adicionar_link_sistema]
+def _limpar_encerramento_nulo(conexao: Connection) -> None:
+    executada = conexao.exec_driver_sql(
+        "SELECT valor FROM configuracoes WHERE chave = "
+        "'limpeza_encerramento_nulo_v1'",
+    ).scalar_one_or_none()
+    if executada == "1":
+        return
+
+    resultado = conexao.exec_driver_sql("""
+        DELETE FROM licitacoes
+        WHERE encerramento IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM participacoes
+              WHERE participacoes.licitacao_id = licitacoes.id
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM notificacoes
+              WHERE notificacoes.licitacao_id = licitacoes.id
+          )
+    """)
+    conexao.exec_driver_sql("""
+        INSERT INTO configuracoes (chave, valor)
+        VALUES ('limpeza_encerramento_nulo_v1', '1')
+        ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor
+    """)
+    log.info("limpeza única de encerramento nulo: %d licitações removidas",
+             resultado.rowcount)
+
+
+MIGRACOES = [_adicionar_link_sistema, _limpar_encerramento_nulo]
 
 
 def criar_banco(caminho: Path):

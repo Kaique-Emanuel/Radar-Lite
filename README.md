@@ -142,6 +142,7 @@ app/
 - [x] Migrações versionadas e backup do banco antes de atualizar o schema
 - [x] Seleção de múltiplas modalidades e carga incremental sem repetir modalidades já carregadas
 - [x] Ampliação para as cinco modalidades confirmadas na API do PNCP
+- [x] Ignorar coletas sem data de encerramento e remover uma vez os registros antigos sem participações/avisos
 - [x] Testes automatizados para as regras da Fase 1
 
 ## Licença

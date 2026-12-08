@@ -102,21 +102,41 @@ def _salvar_lote(sessao: Session, registros: list[dict],
     return novos
 
 
+def _novas_ignoradas() -> dict[str, int]:
+    return {"sem_encerramento": 0, "encerradas": 0}
+
+
+def _log_ignoradas(contexto: str, ignoradas: dict[str, int]) -> None:
+    total = sum(ignoradas.values())
+    log.info(
+        "%s: %d licitações ignoradas (sem data de encerramento: %d; já encerradas: %d)",
+        contexto, total, ignoradas["sem_encerramento"], ignoradas["encerradas"],
+    )
+
+
 def _gravar(fabrica: sessionmaker, itens, ignorar_encerradas: bool = False,
-            visto_em=None) -> list[str]:
+            visto_em=None, ignoradas: dict[str, int] | None = None) -> list[str]:
     agora = datetime.now()
+    acumulado = ignoradas if ignoradas is not None else _novas_ignoradas()
     novos, lote = [], []
     with fabrica() as sessao:
         for item in itens:
             dados = converter(item)
-            if ignorar_encerradas and dados["encerramento"] and dados["encerramento"] < agora:
-                continue  # já encerrada: não interessa a um radar
+            if ignorar_encerradas:
+                if dados["encerramento"] is None:
+                    acumulado["sem_encerramento"] += 1
+                    continue
+                if dados["encerramento"] < agora:
+                    acumulado["encerradas"] += 1
+                    continue
             lote.append(dados)
             if len(lote) >= LOTE:
                 novos += _salvar_lote(sessao, lote, visto_em=visto_em)
                 lote = []
         if lote:
             novos += _salvar_lote(sessao, lote, visto_em=visto_em)
+    if ignoradas is None:
+        _log_ignoradas("coleta", acumulado)
     return novos
 
 
@@ -125,9 +145,14 @@ def carga_inicial(fabrica: sessionmaker, modalidades: list[int],
     """Grava as contratações com propostas abertas. NÃO gera notificações."""
     data_final = (date.today() + timedelta(days=JANELA_PROPOSTAS_DIAS)).strftime("%Y%m%d")
     novos = 0
+    ignoradas = _novas_ignoradas()
     for modalidade in modalidades:
         itens = buscar_propostas_abertas(modalidade, data_final, uf)
-        novos += len(_gravar(fabrica, itens, visto_em=datetime(2000, 1, 1)))
+        novos += len(_gravar(
+            fabrica, itens, ignorar_encerradas=True,
+            visto_em=datetime(2000, 1, 1), ignoradas=ignoradas,
+        ))
+    _log_ignoradas("carga inicial", ignoradas)
     return novos
 
 
@@ -137,7 +162,10 @@ def coleta_incremental(fabrica: sessionmaker, modalidade: int, uf: str | None = 
     hoje = date.today()
     inicio = (hoje - timedelta(days=dias)).strftime("%Y%m%d")
     itens = buscar_publicacoes(modalidade, inicio, hoje.strftime("%Y%m%d"), uf)
-    return _gravar(fabrica, itens, ignorar_encerradas=True)
+    ignoradas = _novas_ignoradas()
+    novos = _gravar(fabrica, itens, ignorar_encerradas=True, ignoradas=ignoradas)
+    _log_ignoradas("coleta incremental", ignoradas)
+    return novos
 
 
 def coletar_novas(fabrica: sessionmaker, modalidades: list[int], uf: str | None = None,
@@ -148,6 +176,7 @@ def coletar_novas(fabrica: sessionmaker, modalidades: list[int], uf: str | None 
     novas = 0
     dias_tentados = 0
     completa = True
+    ignoradas = _novas_ignoradas()
 
     for offset in range((hoje - inicio).days + 1):
         dia = inicio + timedelta(days=offset)
@@ -162,7 +191,9 @@ def coletar_novas(fabrica: sessionmaker, modalidades: list[int], uf: str | None 
                     modalidade, dia.strftime("%Y%m%d"), dia.strftime("%Y%m%d"),
                     uf, limite_ate, ao_pagina,
                 )
-                novas += len(_gravar(fabrica, itens, ignorar_encerradas=True))
+                novas += len(_gravar(
+                    fabrica, itens, ignorar_encerradas=True, ignoradas=ignoradas,
+                ))
             if dia < hoje:
                 config_db.gravar(fabrica, "coleta_ate", dia.isoformat())
         except (PrazoEsgotado, PNCPError) as erro:
@@ -170,6 +201,7 @@ def coletar_novas(fabrica: sessionmaker, modalidades: list[int], uf: str | None 
             completa = False
             break
 
+    _log_ignoradas("ciclo de coleta", ignoradas)
     return {"novas": novas, "completa": completa, "dias": dias_tentados}
 
 
