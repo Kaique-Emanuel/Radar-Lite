@@ -38,6 +38,32 @@ def _valor(texto: str) -> float | None:
     return numero if numero >= 0 else None
 
 
+def preparar_interesse(
+    termo: str,
+    uf: str,
+    valor_minimo: str,
+    avisar_abertas: str,
+) -> Interesse:
+    termo_limpo = " ".join(termo.split())
+    if not 2 <= len(termo_limpo) <= 80:
+        raise ValueError("Digite um termo com 2 a 80 caracteres.")
+    uf_limpa = uf.strip().upper()
+    if uf_limpa and uf_limpa not in UFS:
+        raise ValueError("Estado inválido.")
+    valor = _valor(valor_minimo) if valor_minimo.strip() else None
+    if valor_minimo.strip() and valor is None:
+        raise ValueError("Valor mínimo inválido. Use, por exemplo, 50000 ou 50.000,00.")
+    interesse = Interesse(
+        termo=termo_limpo,
+        termo_norm=normalizar(termo_limpo),
+        uf=uf_limpa or None,
+        valor_minimo=valor,
+    )
+    if avisar_abertas == "on":
+        interesse.criado_em = datetime(1999, 1, 1)
+    return interesse
+
+
 def _volta(erro: str | None = None) -> RedirectResponse:
     """Volta para a página inicial reabrindo o popup de interesses."""
     destino = "/?abrir=interesses"
@@ -92,20 +118,11 @@ def inicio(request: Request, interesse_txt: str | None = Query(None, alias="inte
 @router.post("/interesses")
 def criar_interesse(termo: str = Form(...), uf: str = Form(""), valor_minimo: str = Form(""),
                     avisar_abertas: str = Form("")):
-    termo = " ".join(termo.split())
-    if not 2 <= len(termo) <= 80:
-        return _volta("Digite um termo com 2 a 80 caracteres.")
-    uf = uf.strip().upper()
-    if uf and uf not in UFS:
-        return _volta("Estado inválido.")
-    valor = _valor(valor_minimo) if valor_minimo.strip() else None
-    if valor_minimo.strip() and valor is None:
-        return _volta("Valor mínimo inválido. Use, por exemplo, 50000 ou 50.000,00.")
+    try:
+        interesse = preparar_interesse(termo, uf, valor_minimo, avisar_abertas)
+    except ValueError as erro:
+        return _volta(str(erro))
     with Fabrica() as sessao:
-        interesse = Interesse(termo=termo, termo_norm=normalizar(termo),
-                              uf=uf or None, valor_minimo=valor)
-        if avisar_abertas == "on":
-            interesse.criado_em = datetime(1999, 1, 1)
         sessao.add(interesse)
         sessao.commit()
     return _volta()

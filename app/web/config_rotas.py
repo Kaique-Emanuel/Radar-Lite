@@ -27,7 +27,7 @@ from app.core.telegram import (
 from app.estado import Fabrica
 from app.storage import config_db
 from app.storage.models import Configuracao
-from app.web.rotas import UFS, modelos
+from app.web.rotas import UFS, modelos, preparar_interesse
 from app.versao import VERSION
 
 log = logging.getLogger("radar")
@@ -116,15 +116,19 @@ def contexto_config() -> dict:
     usuario = config_db.ler(Fabrica, "telegram_usuario")
     codigo = config_db.ler(Fabrica, "telegram_codigo")
     link = tg.link_pareamento(usuario, codigo) if usuario and codigo else None
+    busca_definida = config_db.ler(Fabrica, "busca_definida")
+    modalidades_selecionadas = [
+        str(modalidade) for modalidade in ler_modalidades(Fabrica)
+    ]
+    if busca_definida != "1" and config_db.ler(Fabrica, "modalidades") is None:
+        modalidades_selecionadas = ["6", "8"]
     return {
         "conectado": bool(config_db.ler(Fabrica, "telegram_chat_id")),
         "usuario": usuario,
         "link": link,
         "qr": qr_data_uri(link) if link else None,
         "uf": config_db.ler(Fabrica, "uf", ""),
-        "modalidades_selecionadas": [
-            str(modalidade) for modalidade in ler_modalidades(Fabrica)
-        ],
+        "modalidades_selecionadas": modalidades_selecionadas,
         "modalidade": config_db.ler(Fabrica, "modalidade", "6"),
         "intervalo": config_db.ler(Fabrica, "intervalo_horas", "2"),
         "lembrete_1": _lembrete_atual("lembrete_1_min", 1440),
@@ -139,7 +143,8 @@ def contexto_config() -> dict:
         "padrao": Fabrica.caminho == BANCO_PADRAO,
         "carga_status": config_db.ler(Fabrica, "carga_status"),
         "carga_feita": config_db.ler(Fabrica, "carga_feita"),
-        "busca_definida": config_db.ler(Fabrica, "busca_definida"),
+        "busca_definida": busca_definida,
+        "cadastro_v2": config_db.ler(Fabrica, "cadastro_v2", "0"),
     }
 
 
@@ -149,8 +154,9 @@ modelos.env.globals["versao"] = VERSION
 
 def _volta(chave: str, apagadas: int | None = None,
            carregando: bool = False,
-           compactacao_falhou: bool = False) -> RedirectResponse:
-    destino = f"/?abrir=config&m={chave}"
+           compactacao_falhou: bool = False,
+           abrir: str = "config") -> RedirectResponse:
+    destino = f"/?abrir={abrir}&m={chave}"
     if apagadas is not None:
         destino += f"&apagadas={apagadas}"
     if carregando:
@@ -324,27 +330,41 @@ def previa_busca(
         return resumo_descarte(sessao, modalidades_novas, uf or None)
 
 
-@router.post("/busca", include_in_schema=False)
-def salvar_busca(
+def salvar_busca_servico(
     request: Request,
     background_tasks: BackgroundTasks,
-    uf: str = Form(""),
-    modalidades: list[str] = Form([]),
-    intervalo: str = Form("2"),
-    confirmar_apagar: str = Form(""),
+    uf: str,
+    modalidades: list[str],
+    intervalo: str,
+    confirmar_apagar: str = "",
+    cadastro: bool = False,
+    termo: str = "",
+    interesse_uf: str = "",
+    valor_minimo: str = "",
+    avisar_abertas: str = "",
 ):
+    abrir = "cadastro" if cadastro else "config"
     try:
         modalidades_novas = ler_modalidades(Fabrica, ",".join(modalidades))
     except ValueError:
-        return _volta("invalido")
+        return _volta("invalido", abrir=abrir)
     if (uf and uf not in UFS) or intervalo not in INTERVALOS:
-        return _volta("invalido")
+        return _volta("invalido", abrir=abrir)
+    interesse_novo = None
+    if termo.strip():
+        try:
+            interesse_novo = preparar_interesse(
+                termo, interesse_uf, valor_minimo, avisar_abertas,
+            )
+        except ValueError:
+            return _volta("invalido", abrir=abrir)
 
     if not TRAVA.acquire(blocking=False):
         return _volta(
             "carga_ocupada"
             if config_db.ler(Fabrica, "carga_status") == "rodando"
-            else "ocupado"
+            else "ocupado",
+            abrir=abrir,
         )
     precisa = False
     removidas = 0
@@ -352,68 +372,106 @@ def salvar_busca(
     try:
         with Fabrica() as sessao:
             with sessao.begin():
-                resumo = resumo_descarte(
-                    sessao, modalidades_novas, uf or None,
-                )
-                if resumo["total_apagar"]:
-                    if confirmar_apagar != "1":
-                        return _volta("busca_confirmar")
-                    removidas = apagar_fora_da_busca(
-                        sessao, modalidades_novas, uf or None,
-                    )
                 item_uf = sessao.get(Configuracao, "uf")
                 uf_anterior = item_uf.valor if item_uf and item_uf.valor else ""
-                mudou_uf = uf != uf_anterior
-                item_carga_uf = sessao.get(Configuracao, "carga_uf")
-                carga_uf = item_carga_uf.valor if item_carga_uf else None
-                item_carregadas = sessao.get(Configuracao, "carga_modalidades")
-                carregadas_csv = item_carregadas.valor if item_carregadas else None
-                item_feita = sessao.get(Configuracao, "carga_feita")
-
-                if mudou_uf or carga_uf not in (None, uf_anterior):
-                    carregadas = []
-                elif carregadas_csv:
-                    carregadas = ler_modalidades(Fabrica, carregadas_csv)
-                elif item_feita and item_feita.valor == "1":
+                item_modalidades = sessao.get(Configuracao, "modalidades")
+                if item_modalidades and item_modalidades.valor:
+                    modalidades_anteriores = ler_modalidades(
+                        Fabrica, item_modalidades.valor,
+                    )
+                else:
                     item_legada = sessao.get(Configuracao, "modalidade")
-                    carregadas = ler_modalidades(
+                    modalidades_anteriores = ler_modalidades(
                         Fabrica,
                         item_legada.valor if item_legada and item_legada.valor else "6",
                     )
-                else:
-                    carregadas = []
-
-                carregadas = [
-                    modalidade for modalidade in carregadas
-                    if modalidade in modalidades_novas
-                ]
-                faltantes = [
-                    modalidade for modalidade in modalidades_novas
-                    if modalidade not in carregadas
-                ]
-                precisa = (
-                    mudou_uf or bool(faltantes)
-                    or not (item_feita and item_feita.valor == "1")
+                item_intervalo = sessao.get(Configuracao, "intervalo_horas")
+                intervalo_anterior = item_intervalo.valor if item_intervalo else "2"
+                item_busca = sessao.get(Configuracao, "busca_definida")
+                busca_existente = bool(item_busca and item_busca.valor == "1")
+                sem_mudancas = (
+                    busca_existente
+                    and uf == uf_anterior
+                    and modalidades_novas == modalidades_anteriores
+                    and intervalo == intervalo_anterior
                 )
-                valores = {
-                    "uf": uf,
-                    "modalidade": str(modalidades_novas[0]),
-                    "modalidades": ",".join(str(item) for item in modalidades_novas),
-                    "carga_modalidades": (
-                        ",".join(str(item) for item in carregadas) or None
-                    ),
-                    "carga_uf": uf or "",
-                    "intervalo_horas": intervalo,
-                    "busca_definida": "1",
-                }
-                if precisa:
-                    valores["carga_feita"] = None
-                for chave, valor in valores.items():
-                    item = sessao.get(Configuracao, chave)
-                    if item:
-                        item.valor = valor
+                if cadastro and sem_mudancas:
+                    if interesse_novo:
+                        sessao.add(interesse_novo)
+                    precisa = False
+                else:
+                    resumo = resumo_descarte(
+                        sessao, modalidades_novas, uf or None,
+                    )
+                    if resumo["total_apagar"]:
+                        if confirmar_apagar != "1":
+                            return _volta("busca_confirmar", abrir=abrir)
+                        removidas = apagar_fora_da_busca(
+                            sessao, modalidades_novas, uf or None,
+                        )
+
+                if cadastro and sem_mudancas:
+                    item_flag = sessao.get(Configuracao, "cadastro_v2")
+                    if item_flag:
+                        item_flag.valor = "1"
                     else:
-                        sessao.add(Configuracao(chave=chave, valor=valor))
+                        sessao.add(Configuracao(chave="cadastro_v2", valor="1"))
+                else:
+                    mudou_uf = uf != uf_anterior
+                    item_carga_uf = sessao.get(Configuracao, "carga_uf")
+                    carga_uf = item_carga_uf.valor if item_carga_uf else None
+                    item_carregadas = sessao.get(Configuracao, "carga_modalidades")
+                    carregadas_csv = item_carregadas.valor if item_carregadas else None
+                    item_feita = sessao.get(Configuracao, "carga_feita")
+
+                    if mudou_uf or carga_uf not in (None, uf_anterior):
+                        carregadas = []
+                    elif carregadas_csv:
+                        carregadas = ler_modalidades(Fabrica, carregadas_csv)
+                    elif item_feita and item_feita.valor == "1":
+                        item_legada = sessao.get(Configuracao, "modalidade")
+                        carregadas = ler_modalidades(
+                            Fabrica,
+                            item_legada.valor if item_legada and item_legada.valor else "6",
+                        )
+                    else:
+                        carregadas = []
+
+                    carregadas = [
+                        modalidade for modalidade in carregadas
+                        if modalidade in modalidades_novas
+                    ]
+                    faltantes = [
+                        modalidade for modalidade in modalidades_novas
+                        if modalidade not in carregadas
+                    ]
+                    precisa = (
+                        mudou_uf or bool(faltantes)
+                        or not (item_feita and item_feita.valor == "1")
+                    )
+                    valores = {
+                        "uf": uf,
+                        "modalidade": str(modalidades_novas[0]),
+                        "modalidades": ",".join(str(item) for item in modalidades_novas),
+                        "carga_modalidades": (
+                            ",".join(str(item) for item in carregadas) or None
+                        ),
+                        "carga_uf": uf or "",
+                        "intervalo_horas": intervalo,
+                        "busca_definida": "1",
+                    }
+                    if precisa:
+                        valores["carga_feita"] = None
+                    if cadastro:
+                        valores["cadastro_v2"] = "1"
+                    for chave, valor in valores.items():
+                        item = sessao.get(Configuracao, chave)
+                        if item:
+                            item.valor = valor
+                        else:
+                            sessao.add(Configuracao(chave=chave, valor=valor))
+                    if interesse_novo:
+                        sessao.add(interesse_novo)
 
         if removidas:
             try:
@@ -432,6 +490,40 @@ def salvar_busca(
     return _volta(
         "busca_salva", apagadas=removidas, carregando=precisa,
         compactacao_falhou=compactacao_falhou,
+    )
+
+
+@router.post("/busca", include_in_schema=False)
+def salvar_busca(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    uf: str = Form(""),
+    modalidades: list[str] = Form([]),
+    intervalo: str = Form("2"),
+    confirmar_apagar: str = Form(""),
+):
+    return salvar_busca_servico(
+        request, background_tasks, uf, modalidades, intervalo, confirmar_apagar,
+    )
+
+
+@router.post("/cadastro", include_in_schema=False)
+def salvar_cadastro(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    uf: str = Form(""),
+    modalidades: list[str] = Form([]),
+    intervalo: str = Form("2"),
+    confirmar_apagar: str = Form(""),
+    termo: str = Form(""),
+    interesse_uf: str = Form(""),
+    valor_minimo: str = Form(""),
+    avisar_abertas: str = Form(""),
+):
+    return salvar_busca_servico(
+        request, background_tasks, uf, modalidades, intervalo,
+        confirmar_apagar, cadastro=True, termo=termo, interesse_uf=interesse_uf,
+        valor_minimo=valor_minimo, avisar_abertas=avisar_abertas,
     )
 
 

@@ -271,6 +271,118 @@ def test_saved_search_message_formats_thousands(ambiente):
     assert "Salvo. 2.593 licitações apagadas." in pagina.text
 
 
+def test_setup_saves_search_interest_and_registration_flag(ambiente):
+    fabrica, cliente, cargas, _ = ambiente
+
+    resposta = _post(
+        cliente,
+        "/config/cadastro",
+        {
+            "uf": "SP",
+            "modalidades": ["6", "8"],
+            "intervalo": "3",
+            "termo": "merenda escolar",
+            "interesse_uf": "SP",
+            "valor_minimo": "50.000,00",
+            "avisar_abertas": "on",
+        },
+    )
+
+    assert resposta.status_code == 303
+    with fabrica() as sessao:
+        assert sessao.get(Configuracao, "cadastro_v2").valor == "1"
+        assert sessao.get(Configuracao, "busca_definida").valor == "1"
+        assert sessao.get(Configuracao, "modalidades").valor == "6,8"
+        interesse = sessao.scalar(select(Interesse))
+        assert interesse.termo == "merenda escolar"
+        assert interesse.uf == "SP"
+        assert interesse.valor_minimo == 50000
+        assert interesse.criado_em.year == 1999
+    assert len(cargas) == 1
+
+
+def test_legacy_setup_without_changes_only_sets_flag(ambiente):
+    fabrica, cliente, cargas, _ = ambiente
+    _configurar(fabrica, modalidades="6,8", carregadas="6,8")
+    _preencher_banco(fabrica)
+    with fabrica() as sessao:
+        sessao.add(Configuracao(chave="cadastro_v2", valor="0"))
+        sessao.commit()
+
+    resposta = _post(
+        cliente,
+        "/config/cadastro",
+        {
+            "uf": "SP",
+            "modalidades": ["6", "8"],
+            "intervalo": "2",
+        },
+    )
+
+    assert resposta.status_code == 303
+    assert cargas == []
+    with fabrica() as sessao:
+        assert sessao.get(Configuracao, "cadastro_v2").valor == "1"
+        assert sessao.scalar(select(func.count()).select_from(Licitacao)) == 6
+        assert sessao.get(Configuracao, "carga_feita").valor == "1"
+
+
+@pytest.mark.parametrize(
+    "ajustes",
+    [
+        {"modalidades": []},
+        {"uf": "XX"},
+        {"intervalo": "99"},
+        {"termo": "x"},
+        {"termo": "termo válido", "valor_minimo": "abc"},
+    ],
+)
+def test_setup_rejects_invalid_values_without_saving(ambiente, ajustes):
+    fabrica, cliente, cargas, _ = ambiente
+    dados = {
+        "uf": "SP",
+        "modalidades": ["8"],
+        "intervalo": "2",
+        "termo": "",
+        "valor_minimo": "",
+    }
+    dados.update(ajustes)
+
+    resposta = _post(cliente, "/config/cadastro", dados)
+
+    assert resposta.status_code == 303
+    assert "m=invalido" in resposta.headers["location"]
+    assert cargas == []
+    with fabrica() as sessao:
+        assert sessao.get(Configuracao, "busca_definida") is None
+        assert sessao.get(Configuracao, "cadastro_v2") is None
+        assert sessao.scalar(select(func.count()).select_from(Interesse)) == 0
+
+
+def test_settings_and_setup_share_the_same_save_service(ambiente, monkeypatch):
+    fabrica, cliente, _, config_rotas = ambiente
+    servico_original = config_rotas.salvar_busca_servico
+    chamadas = []
+
+    def observar(*args, **kwargs):
+        chamadas.append(kwargs.get("cadastro", False))
+        return servico_original(*args, **kwargs)
+
+    monkeypatch.setattr(config_rotas, "salvar_busca_servico", observar)
+    busca = _post(cliente, "/config/busca", _formulario())
+    cadastro = _post(
+        cliente,
+        "/config/cadastro",
+        {"uf": "SP", "modalidades": ["8"], "intervalo": "2"},
+    )
+
+    assert busca.status_code == 303
+    assert cadastro.status_code == 303
+    assert chamadas == [False, True]
+    with fabrica() as sessao:
+        assert sessao.get(Configuracao, "cadastro_v2").valor == "1"
+
+
 def test_adding_modality_schedules_load_after_releasing_lock(ambiente):
     fabrica, cliente, cargas, _ = ambiente
     _configurar(fabrica)
