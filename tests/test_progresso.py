@@ -61,6 +61,19 @@ def test_long_operation_with_recent_pages_does_not_report_stall(monkeypatch):
     assert snapshot["segundos_sem_progresso"] == 30
     assert snapshot["limite_sem_progresso_segundos"] == 180
     assert snapshot["paginas_concluidas"] == 1000
+
+
+def test_stall_timer_restarts_when_cycle_enters_pncp_phase(monkeypatch):
+    agora = [100.0]
+    monkeypatch.setattr(progresso_modulo.time, "monotonic", lambda: agora[0])
+    progresso = Progresso()
+    progresso.iniciar("enviando")
+    agora[0] += 600
+
+    progresso.mudar_etapa("coletando")
+
+    snapshot = progresso.snapshot()
+    assert snapshot["segundos_sem_progresso"] == 0
     assert snapshot["instante_inicio"] is not None
 
 

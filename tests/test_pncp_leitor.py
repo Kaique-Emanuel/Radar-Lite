@@ -6,6 +6,12 @@ from app.core import pncp
 
 
 class _ClientFake:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
     def close(self):
         pass
 
@@ -52,3 +58,36 @@ def test_reader_does_not_sleep_past_collection_deadline(monkeypatch):
 
     assert len(chamadas) == 1
     assert pausas == []
+
+
+def test_paginar_starts_from_requested_page_and_logs_proposal_context(
+    monkeypatch, caplog,
+):
+    chamadas = []
+    respostas = iter([
+        ({"data": [{"id": "5"}], "totalPaginas": 6}, False),
+        ({"data": [{"id": "6"}], "totalPaginas": 6}, False),
+    ])
+    monkeypatch.setattr(pncp.httpx, "Client", lambda **_kwargs: _ClientFake())
+    monkeypatch.setattr(
+        pncp, "_get",
+        lambda _client, _caminho, params, _limite: (
+            chamadas.append(params["pagina"]) or next(respostas)
+        ),
+    )
+    monkeypatch.setattr(pncp.time, "sleep", lambda _seconds: None)
+    caplog.set_level("INFO", logger="app.core.pncp")
+    callback = lambda *_args: None
+
+    itens = list(pncp._paginar(
+        "/contratacoes/proposta",
+        {"codigoModalidadeContratacao": 6, "uf": "SP"},
+        ao_pagina=callback,
+        pagina_inicial=5,
+    ))
+
+    assert chamadas == [5, 6]
+    assert itens == [{"id": "5"}, {"id": "6"}]
+    assert "Pregão - Eletrônico" in caplog.text
+    assert "uf=SP" in caplog.text
+    assert "tempo=" in caplog.text

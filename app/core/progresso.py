@@ -110,6 +110,8 @@ class Progresso:
         with self._lock:
             self._etapa = etapa
             self._unidade_atual = None
+            if etapa in {"carga", "recuperacao", "coletando"}:
+                self._ultimo_progresso = time.monotonic()
 
     def ativar(self, unidade_id: str) -> None:
         with self._lock:

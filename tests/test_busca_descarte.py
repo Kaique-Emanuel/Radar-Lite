@@ -374,6 +374,25 @@ def test_post_routes_keep_origin_protection_and_lock_behavior(ambiente):
         assert sessao.scalar(select(func.count()).select_from(Licitacao)) == 6
 
 
+def test_saving_search_during_initial_load_shows_load_specific_message(ambiente):
+    fabrica, cliente, _, config_rotas = ambiente
+    _configurar(fabrica)
+    config_rotas.config_db.gravar(fabrica, "carga_status", "rodando")
+    config_rotas.TRAVA.acquire()
+    try:
+        resposta = _post(
+            cliente, "/config/busca",
+            _formulario(confirmar_apagar="1"),
+        )
+    finally:
+        config_rotas.TRAVA.release()
+
+    assert resposta.status_code == 303
+    assert "m=carga_ocupada" in resposta.headers["location"]
+    pagina = cliente.get(resposta.headers["location"])
+    assert "Há uma carga em andamento; acompanhe a barra." in pagina.text
+
+
 def test_apagadas_query_parameter_is_validated_as_nonnegative_integer(ambiente):
     _, cliente, _, _ = ambiente
 

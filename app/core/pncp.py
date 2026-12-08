@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.core.modalidades import MODALIDADES
+
 BASE_URL = "https://pncp.gov.br/api/consulta/v1"
 HEADERS = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
 TAMANHO_PAGINA = 50   # máximo aceito em contratações
@@ -135,9 +137,9 @@ def _get(client: httpx.Client, caminho: str, params: dict,
 
 
 def _paginar(caminho: str, params: dict, limite_ate: float | None = None,
-             ao_pagina=None) -> Iterator[dict]:
+             ao_pagina=None, pagina_inicial: int = 1) -> Iterator[dict]:
     with httpx.Client(headers=HEADERS, timeout=30) as client:
-        pagina = 1
+        pagina = max(1, pagina_inicial)
         pausa = PAUSA
         inicio_pagina = time.perf_counter()
         while True:
@@ -153,9 +155,18 @@ def _paginar(caminho: str, params: dict, limite_ate: float | None = None,
                 limite_ate,
             )
             total = dados.get("totalPaginas", 0)
-            log.info("página %d/%d", pagina, total)
             itens = dados["data"]
             duracao = time.perf_counter() - inicio_pagina
+            if caminho == "/contratacoes/proposta":
+                modalidade = params.get("codigoModalidadeContratacao")
+                log.info(
+                    "propostas abertas: modalidade=%s uf=%s página=%d/%d "
+                    "tempo=%.1fs",
+                    MODALIDADES.get(str(modalidade), str(modalidade)),
+                    params.get("uf") or "Todos", pagina, total, duracao,
+                )
+            else:
+                log.info("página %d/%d (%.1fs)", pagina, total, duracao)
             yield from itens
             if ao_pagina:
                 ao_pagina(pagina, total, itens, duracao)
@@ -169,12 +180,15 @@ def _paginar(caminho: str, params: dict, limite_ate: float | None = None,
 
 
 def buscar_propostas_abertas(modalidade: int, data_final: str, uf: str | None = None,
-                             limite_ate: float | None = None, ao_pagina=None):
+                             limite_ate: float | None = None, ao_pagina=None,
+                             pagina_inicial: int = 1):
     """Contratações com recebimento de propostas aberto (datas em AAAAMMDD)."""
     params = {"dataFinal": data_final, "codigoModalidadeContratacao": modalidade}
     if uf:
         params["uf"] = uf
-    return _paginar("/contratacoes/proposta", params, limite_ate, ao_pagina)
+    return _paginar(
+        "/contratacoes/proposta", params, limite_ate, ao_pagina, pagina_inicial,
+    )
 
 
 def buscar_publicacoes(modalidade: int, data_inicial: str, data_final: str,

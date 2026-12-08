@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.config import RECURSOS
-from app.core.ciclo import carregar_base, executar_ciclo
+from app.core.ciclo import TRAVA, carregar_base, executar_ciclo
 from app.core.lembretes import enviar_lembretes
 from app.estado import Fabrica
 from app.seguranca import SegurancaMiddleware
@@ -24,6 +24,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)  # a URL do Telegram conté
 log = logging.getLogger("radar")
 
 agendador = BackgroundScheduler()
+CARGA_RETRY_MINUTOS = (2, 5, 10, 15)
 
 
 def rodar_ciclo() -> None:
@@ -41,6 +42,84 @@ def rodar_lembretes() -> None:
         log.exception("execução de lembretes falhou")
 
 
+def _agendar_carga(instante: datetime, tentativa: int) -> None:
+    config_db.gravar(Fabrica, "carga_tentativa", str(tentativa))
+    config_db.gravar(
+        Fabrica, "carga_proxima_tentativa", instante.isoformat(),
+    )
+    agendador.add_job(
+        rodar_carga, "date", run_date=instante, id="carga",
+        max_instances=1, replace_existing=True,
+    )
+
+
+def rodar_carga(fabrica=Fabrica) -> bool:
+    concluida = carregar_base(fabrica)
+    if concluida:
+        config_db.gravar(fabrica, "carga_tentativa", "0")
+        config_db.gravar(fabrica, "carga_proxima_tentativa", None)
+        return True
+
+    estado = config_db.ler(fabrica, "carga_status")
+    if concluida is None:
+        if (
+            config_db.ler(fabrica, "busca_definida") == "1"
+            and config_db.ler(fabrica, "carga_feita") != "1"
+        ):
+            try:
+                tentativa = max(
+                    0,
+                    int(config_db.ler(fabrica, "carga_tentativa", "0") or "0"),
+                )
+            except ValueError:
+                log.warning(
+                    "contador de tentativas da carga inválido; reiniciando em 0",
+                )
+                tentativa = 0
+            proxima = datetime.now().astimezone() + timedelta(minutes=2)
+            log.info("carga adiada por outra operação; nova tentativa em 2 min")
+            _agendar_carga(proxima, tentativa)
+        return False
+
+    if estado == "erro":
+        try:
+            tentativa = max(
+                1,
+                int(config_db.ler(fabrica, "carga_tentativa", "0") or "0") + 1,
+            )
+        except ValueError:
+            log.warning("contador de tentativas da carga inválido; reiniciando em 1")
+            tentativa = 1
+        espera = CARGA_RETRY_MINUTOS[min(tentativa - 1, len(CARGA_RETRY_MINUTOS) - 1)]
+        proxima = datetime.now().astimezone() + timedelta(minutes=espera)
+        log.warning(
+            "carga inicial falhou; nova tentativa %d agendada para %s",
+            tentativa, proxima.isoformat(timespec="minutes"),
+        )
+        _agendar_carga(proxima, tentativa)
+    elif (
+        config_db.ler(fabrica, "busca_definida") == "1"
+        and config_db.ler(fabrica, "carga_feita") != "1"
+    ):
+        try:
+            tentativa = int(config_db.ler(fabrica, "carga_tentativa", "0") or "0")
+        except ValueError:
+            tentativa = 0
+        tentativa = max(0, tentativa)
+        proxima = datetime.now().astimezone() + timedelta(minutes=2)
+        log.info("carga adiada por outra operação; será tentada novamente")
+        _agendar_carga(proxima, tentativa)
+    return False
+
+
+def tentar_carga() -> bool:
+    if TRAVA.locked():
+        return False
+    config_db.gravar(Fabrica, "carga_tentativa", "0")
+    _agendar_carga(datetime.now().astimezone(), 0)
+    return True
+
+
 def agendar() -> None:
     horas = float(config_db.ler(Fabrica, "intervalo_horas", "2"))
     agendador.add_job(rodar_ciclo, "interval", hours=horas, id="ciclo",
@@ -51,6 +130,9 @@ def agendar() -> None:
 async def ciclo_de_vida(app: FastAPI):
     config_db.gravar(Fabrica, "ciclo_estado", "ocioso")
     if config_db.ler(Fabrica, "carga_status") == "rodando":
+        config_db.gravar(
+            Fabrica, "carga_erro", "O Radar foi fechado durante a carga.",
+        )
         config_db.gravar(Fabrica, "carga_status", "erro")
     agendar()
     agendador.start()
@@ -60,8 +142,19 @@ async def ciclo_de_vida(app: FastAPI):
     )
     if (config_db.ler(Fabrica, "busca_definida") == "1"
             and config_db.ler(Fabrica, "carga_feita") != "1"):
-        agendador.add_job(carregar_base, args=[Fabrica], id="carga",
-                          max_instances=1, replace_existing=True)
+        if config_db.ler(Fabrica, "carga_status") == "erro":
+            proxima_texto = config_db.ler(Fabrica, "carga_proxima_tentativa")
+            try:
+                proxima = datetime.fromisoformat(proxima_texto) if proxima_texto else datetime.now()
+            except ValueError:
+                log.warning("data da próxima carga inválida; tentando agora")
+                proxima = datetime.now()
+        else:
+            proxima = datetime.now()
+        agendador.add_job(
+            rodar_carga, "date", run_date=proxima, id="carga",
+            max_instances=1, replace_existing=True,
+        )
     if (config_db.ler(Fabrica, "busca_definida") == "1"
             and config_db.ler(Fabrica, "carga_feita") == "1"):
         ciclo_fim = config_db.ler(Fabrica, "ciclo_fim")
@@ -84,6 +177,8 @@ app.include_router(ciclo_router)
 app.include_router(participacoes_router)
 app.include_router(sistema_router)
 app.state.reagendar = agendar
+app.state.rodar_carga = rodar_carga
+app.state.tentar_carga = tentar_carga
 app.state.proxima_execucao = lambda: (
     j.next_run_time.isoformat()
     if (j := agendador.get_job("ciclo")) and j.next_run_time

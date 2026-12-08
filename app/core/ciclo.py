@@ -111,11 +111,15 @@ def executar_ciclo(fabrica: sessionmaker) -> dict:
             TRAVA.release()
 
 
-def carregar_base(fabrica: sessionmaker) -> None:
-    with TRAVA:
-        PROGRESSO.iniciar("carga")
+def carregar_base(fabrica: sessionmaker) -> bool | None:
+    if not TRAVA.acquire(blocking=False):
+        log.info("carga inicial adiada: outra operação está em andamento")
+        return None
+    PROGRESSO.iniciar("carga")
+    try:
         try:
             config_db.gravar(fabrica, "carga_status", "rodando")
+            config_db.gravar(fabrica, "carga_erro", None)
             modalidades = ler_modalidades(fabrica)
             modalidades_carregadas = config_db.ler(fabrica, "carga_modalidades")
             uf = config_db.ler(fabrica, "uf")
@@ -162,8 +166,16 @@ def carregar_base(fabrica: sessionmaker) -> None:
             config_db.gravar(fabrica, "carga_uf", uf or "")
             config_db.gravar(fabrica, "carga_feita", "1")
             config_db.gravar(fabrica, "carga_status", "ok")
-        except Exception:
-            log.exception("carga inicial de licitações falhou")
+            config_db.gravar(fabrica, "carga_erro", None)
+            return True
+        except Exception as erro:
+            causa = f"{type(erro).__name__}: {erro}"[:240]
+            config_db.gravar(fabrica, "carga_erro", causa)
             config_db.gravar(fabrica, "carga_status", "erro")
-        finally:
+            log.exception("carga inicial de licitações falhou: %s", causa)
+            return False
+    finally:
+        try:
             PROGRESSO.limpar()
+        finally:
+            TRAVA.release()

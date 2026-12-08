@@ -96,8 +96,9 @@ def _ids(fabrica):
 def test_initial_load_visits_each_selected_modality(monkeypatch, tmp_path):
     engine, fabrica = _fabrica(tmp_path)
     chamadas = []
-    def buscar(modalidade, *_args, **_kwargs):
+    def buscar(modalidade, *_args, ao_pagina=None, **_kwargs):
         chamadas.append(modalidade)
+        ao_pagina(1, 1, [], 0.1)
         return []
 
     monkeypatch.setattr(coleta, "buscar_propostas_abertas", buscar)
@@ -144,12 +145,21 @@ def test_initial_load_reports_each_completed_page(monkeypatch, tmp_path):
 def test_initial_load_ignores_null_and_past_closing_dates(monkeypatch, tmp_path, caplog):
     engine, fabrica = _fabrica(tmp_path)
     caplog.set_level(logging.INFO, logger="app.core.coleta")
-    monkeypatch.setattr(coleta, "buscar_propostas_abertas", lambda *_, **__: [
+    itens = [
         _item("sem-fim", "2026-01-03T10:00:00", None),
         _item("encerrada", "2026-01-03T11:00:00",
               (datetime.now() - timedelta(days=1)).isoformat()),
         _item("aberta", "2026-01-03T12:00:00"),
-    ])
+    ]
+
+    def buscar(*_, ao_pagina=None, **__):
+        def iterar():
+            yield from itens
+            ao_pagina(1, 1, itens, 0.1)
+
+        return iterar()
+
+    monkeypatch.setattr(coleta, "buscar_propostas_abertas", buscar)
     try:
         assert coleta.carga_inicial(fabrica, [8]) == 1
         assert _ids(fabrica) == {"aberta"}

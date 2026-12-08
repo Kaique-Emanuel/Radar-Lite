@@ -18,7 +18,12 @@ from app.storage.models import Licitacao, Notificacao, Participacao
 
 LOTE = 200                   # registros gravados por vez
 JANELA_PROPOSTAS_DIAS = 180  # carga inicial: propostas que encerram até daqui a 180 dias
+CARGA_PAUSAS_RETRY = (30, 60, 120, 300)
 log = logging.getLogger(__name__)
+
+
+class _TotalCargaAlterado(Exception):
+    """O total de páginas mudou desde o ponto salvo; reinicia esta modalidade."""
 
 
 def _data(valor: str | None) -> datetime | None:
@@ -158,21 +163,99 @@ def carga_inicial(fabrica: sessionmaker, modalidades: list[int],
         unidade_id = f"carga:{modalidade}"
         if progresso:
             progresso.ativar(unidade_id)
+        ponto = _ler_ponto_carga(fabrica, modalidade, uf)
+        pagina_inicial = max(1, ponto["pagina"] - 1) if ponto else 1
+        if ponto:
+            log.info(
+                "retomando carga de propostas abertas: modalidade=%s uf=%s "
+                "página=%d/%d",
+                nome_modalidade(modalidade) or modalidade, uf or "Todos",
+                pagina_inicial, ponto["total"],
+            )
+        else:
+            log.info(
+                "carga iniciada: modalidade=%s uf=%s propostas abertas",
+                nome_modalidade(modalidade) or modalidade, uf or "Todos",
+            )
 
-        def ao_pagina(pagina, total, itens_pagina, duracao):
-            if progresso:
-                progresso.registrar_pagina(
-                    unidade_id, pagina, total, len(itens_pagina),
-                    _contar_gravaveis(itens_pagina), duracao,
+        retries = 0
+        reinicios_total = 0
+        while True:
+            validou_total = ponto is None
+            total_esperado = ponto["total"] if ponto else None
+
+            def ao_pagina(pagina, total, itens_pagina, duracao):
+                nonlocal novos, ponto, total_esperado, validou_total
+                if not validou_total:
+                    validou_total = True
+                    if total_esperado is not None and total != total_esperado:
+                        raise _TotalCargaAlterado
+                elif total_esperado is None:
+                    total_esperado = total
+                elif total != total_esperado:
+                    raise _TotalCargaAlterado
+                novos += len(_gravar(
+                    fabrica, itens_pagina, ignorar_encerradas=True,
+                    visto_em=datetime(2000, 1, 1), ignoradas=ignoradas,
+                ))
+                pagina_salva = max(
+                    pagina,
+                    ponto["pagina"]
+                    if ponto and ponto["total"] == total else 0,
                 )
+                ponto = {"pagina": pagina_salva, "total": total}
+                _gravar_ponto_carga(fabrica, modalidade, uf, ponto)
+                if progresso:
+                    progresso.registrar_pagina(
+                        unidade_id, pagina, total, len(itens_pagina),
+                        _contar_gravaveis(itens_pagina), duracao,
+                    )
 
-        itens = buscar_propostas_abertas(
-            modalidade, data_final, uf, ao_pagina=ao_pagina,
+            try:
+                paginas = buscar_propostas_abertas(
+                    modalidade, data_final, uf, ao_pagina=ao_pagina,
+                    pagina_inicial=pagina_inicial,
+                )
+                for _ in paginas:
+                    pass
+                _gravar_ponto_carga(fabrica, modalidade, uf, None)
+                break
+            except _TotalCargaAlterado:
+                reinicios_total += 1
+                if reinicios_total > 3:
+                    raise PNCPError(
+                        "A quantidade de páginas mudou repetidamente durante a carga."
+                    )
+                log.warning(
+                    "total mudou; reiniciando modalidade: modalidade=%s uf=%s",
+                    nome_modalidade(modalidade) or modalidade, uf or "Todos",
+                )
+                _gravar_ponto_carga(fabrica, modalidade, uf, None)
+                ponto = None
+                pagina_inicial = 1
+                retries = 0
+            except PNCPError:
+                if retries >= len(CARGA_PAUSAS_RETRY):
+                    raise
+                espera = CARGA_PAUSAS_RETRY[retries]
+                retries += 1
+                ultimo_ponto = _ler_ponto_carga(fabrica, modalidade, uf)
+                log.warning(
+                    "falha na carga de propostas abertas: modalidade=%s uf=%s "
+                    "retomada_na_pagina=%d total=%d tentativa=%d/%d; "
+                    "nova tentativa em %ds",
+                    nome_modalidade(modalidade) or modalidade, uf or "Todos",
+                    max(1, ultimo_ponto["pagina"]) if ultimo_ponto else 1,
+                    ultimo_ponto["total"] if ultimo_ponto else 0,
+                    retries, len(CARGA_PAUSAS_RETRY), espera,
+                )
+                time.sleep(espera)
+                ponto = ultimo_ponto
+                pagina_inicial = max(1, ponto["pagina"]) if ponto else 1
+        log.info(
+            "carga concluída para modalidade=%s uf=%s propostas abertas",
+            nome_modalidade(modalidade) or modalidade, uf or "Todos",
         )
-        novos += len(_gravar(
-            fabrica, itens, ignorar_encerradas=True,
-            visto_em=datetime(2000, 1, 1), ignoradas=ignoradas,
-        ))
     _log_ignoradas("carga inicial", ignoradas)
     return novos
 
@@ -211,6 +294,39 @@ def _ler_estado(fabrica: sessionmaker, chave: str) -> dict | None:
 
 def _gravar_estado(fabrica: sessionmaker, chave: str, estado: dict | None) -> None:
     config_db.gravar(fabrica, chave, json.dumps(estado) if estado is not None else None)
+
+
+def _chave_ponto_carga(modalidade: int, uf: str | None) -> str:
+    return f"carga_ponto_{modalidade}_{_uf_chave(uf)}"
+
+
+def _ler_ponto_carga(
+    fabrica: sessionmaker, modalidade: int, uf: str | None,
+) -> dict | None:
+    chave = _chave_ponto_carga(modalidade, uf)
+    valor = config_db.ler(fabrica, chave)
+    if not valor:
+        return None
+    try:
+        ponto = json.loads(valor)
+        pagina = int(ponto["pagina"])
+        total = int(ponto["total"])
+    except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+        log.warning("ponto de retomada inválido em %s; será reiniciado", chave)
+        return None
+    if pagina < 1 or total < 0:
+        log.warning("ponto de retomada inválido em %s; será reiniciado", chave)
+        return None
+    return {"pagina": pagina, "total": total}
+
+
+def _gravar_ponto_carga(
+    fabrica: sessionmaker,
+    modalidade: int,
+    uf: str | None,
+    ponto: dict | None,
+) -> None:
+    _gravar_estado(fabrica, _chave_ponto_carga(modalidade, uf), ponto)
 
 
 def _ler_cursor(fabrica: sessionmaker, modalidade: int, uf: str | None,

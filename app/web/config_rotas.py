@@ -89,6 +89,10 @@ MENSAGENS: dict[str, tuple[str, str]] = {
         "warning",
         "Há uma operação em andamento. Tente de novo em alguns minutos.",
     ),
+    "carga_ocupada": (
+        "warning",
+        "Há uma carga em andamento; acompanhe a barra.",
+    ),
 }
 LEMBRETE_OPCOES = {
     0: "Não avisar",
@@ -337,7 +341,11 @@ def salvar_busca(
         return _volta("invalido")
 
     if not TRAVA.acquire(blocking=False):
-        return _volta("ocupado")
+        return _volta(
+            "carga_ocupada"
+            if config_db.ler(Fabrica, "carga_status") == "rodando"
+            else "ocupado"
+        )
     precisa = False
     removidas = 0
     compactacao_falhou = False
@@ -418,7 +426,8 @@ def salvar_busca(
 
     request.app.state.reagendar()
     if precisa:
-        background_tasks.add_task(carregar_base, Fabrica)
+        rodar_carga = getattr(request.app.state, "rodar_carga", carregar_base)
+        background_tasks.add_task(rodar_carga, Fabrica)
 
     return _volta(
         "busca_salva", apagadas=removidas, carregando=precisa,

@@ -1,3 +1,4 @@
+import app.config as app_config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -5,10 +6,15 @@ from sqlalchemy.orm import sessionmaker
 
 from app.seguranca import SegurancaMiddleware
 from app.storage.models import Base, Configuracao
-from app.web import ciclo_rotas
 
 
 def _app_com_banco(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        app_config, "resolver_banco",
+        lambda: (tmp_path / "ciclo-status-bootstrap.db", False),
+    )
+    from app.web import ciclo_rotas
+
     engine = create_engine(f"sqlite:///{tmp_path / 'carga-status.db'}")
     Base.metadata.create_all(engine)
     sessao_fabrica = sessionmaker(engine)

@@ -61,6 +61,12 @@ concluída. O modo completo pode ser forçado com a configuração `coleta_modo=
 Durante cargas e verificações, a tela inicial e as Configurações mostram o progresso,
 os itens recebidos e gravados e uma estimativa de tempo restante. A estimativa aparece
 depois das primeiras páginas e o percentual pode ser aproximado enquanto faltam totais.
+A primeira busca pode levar de 20 a 40 minutos: mantenha o computador ligado e o Radar aberto.
+Se a conexão falhar, a carga salva cada página concluída, retoma com uma página de sobreposição
+e tenta novamente antes de agendar novas tentativas automáticas com espera crescente. Se o PNCP
+ficar sem responder, o Radar informa a espera, mas continua tentando; não é necessário reiniciá-lo.
+O ciclo de verificação não roda em paralelo com a carga inicial, pois ambos atualizam as mesmas
+licitações no SQLite. Enquanto a carga estiver ativa, acompanhe a barra.
 
 Modalidades disponíveis: Pregão - Eletrônico, Dispensa, Concorrência - Eletrônica,
 Credenciamento e Inexigibilidade. Marcar mais modalidades deixa a primeira busca mais demorada.
@@ -155,6 +161,7 @@ app/
 - [x] Prévia e confirmação ao apagar licitações fora das modalidades/estado selecionados,
   preservando "Meus pregões"
 - [x] Barra de progresso na busca, com quantidade coletada e tempo estimado
+- [x] Retomada por página e novas tentativas automáticas para a carga inicial
 - [ ] Releases no GitHub e atualização automática do programa
 - [x] Versão exibida na interface e endpoint de saúde
 - [x] Migrações versionadas e backup do banco antes de atualizar o schema
