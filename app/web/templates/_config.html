@@ -7,10 +7,10 @@
     <button type="button" class="modal__fechar" data-fechar-modal aria-label="Fechar">×</button>
   </header>
   <div class="modal__corpo">
+    {% include "_progresso.html" %}
     {% if apagadas is not none %}
       <div class="aviso aviso--success">
-        Salvo. {{ apagadas }} licitações apagadas.{% if carregando %}
-        As novas estão carregando em segundo plano.{% endif %}
+        Salvo.{% if apagadas %} {{ "{:,}".format(apagadas).replace(",", ".") }} {{ "licitação apagada." if apagadas == 1 else "licitações apagadas." }}{% endif %}
       </div>
       {% if compactacao_falhou %}
         <div class="aviso aviso--warning">

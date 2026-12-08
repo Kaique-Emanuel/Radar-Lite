@@ -241,6 +241,36 @@ def test_confirmed_save_removes_only_unpreserved_candidates_and_notifications(am
         assert sessao.get(Configuracao, "carga_modalidades").valor == "8"
 
 
+def test_saved_search_shows_only_saved_for_zero_deletions(ambiente):
+    fabrica, cliente, _, _ = ambiente
+    _configurar(fabrica)
+
+    resposta = _post(cliente, "/config/busca", _formulario())
+
+    assert resposta.status_code == 303
+    assert "apagadas=0" in resposta.headers["location"]
+    pagina = cliente.get(resposta.headers["location"])
+    assert "Salvo." in pagina.text
+    assert "0 licitações apagadas" not in pagina.text
+
+
+def test_saved_search_message_uses_singular_for_one_deletion(ambiente):
+    _, cliente, _, _ = ambiente
+
+    pagina = cliente.get("/?apagadas=1")
+
+    assert "Salvo. 1 licitação apagada." in pagina.text
+    assert "1 licitações apagadas" not in pagina.text
+
+
+def test_saved_search_message_formats_thousands(ambiente):
+    _, cliente, _, _ = ambiente
+
+    pagina = cliente.get("/?apagadas=2593")
+
+    assert "Salvo. 2.593 licitações apagadas." in pagina.text
+
+
 def test_adding_modality_schedules_load_after_releasing_lock(ambiente):
     fabrica, cliente, cargas, _ = ambiente
     _configurar(fabrica)

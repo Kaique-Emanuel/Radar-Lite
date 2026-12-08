@@ -134,6 +134,7 @@ def contexto_config() -> dict:
         "reserva": Fabrica.reserva,
         "padrao": Fabrica.caminho == BANCO_PADRAO,
         "carga_status": config_db.ler(Fabrica, "carga_status"),
+        "carga_feita": config_db.ler(Fabrica, "carga_feita"),
         "busca_definida": config_db.ler(Fabrica, "busca_definida"),
     }
 
@@ -419,12 +420,10 @@ def salvar_busca(
     if precisa:
         background_tasks.add_task(carregar_base, Fabrica)
 
-    if removidas:
-        return _volta(
-            "busca_salva", apagadas=removidas, carregando=precisa,
-            compactacao_falhou=compactacao_falhou,
-        )
-    return _volta("busca_recarga" if precisa else "busca_salva")
+    return _volta(
+        "busca_salva", apagadas=removidas, carregando=precisa,
+        compactacao_falhou=compactacao_falhou,
+    )
 
 
 def _vacuum(fabrica) -> None:

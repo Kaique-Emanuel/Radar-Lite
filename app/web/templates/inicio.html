@@ -9,14 +9,15 @@
   <div class="aviso aviso--info">Primeiro passo: abra Configurações, escolha seu estado e conecte o Telegram.</div>
 {% endif %}
 {% if c.carga_status == "rodando" %}
-  <div class="aviso aviso--info">Carregando as licitações iniciais. Pode levar vários minutos; recarregue a página depois.</div>
+  <div class="aviso aviso--info">Carregando as licitações iniciais. Acompanhe o progresso abaixo.</div>
 {% endif %}
 {% if c.carga_status == "erro" %}
   <div class="aviso aviso--danger">A carga inicial falhou. Salve as Configurações de novo para tentar outra vez.</div>
 {% endif %}
 
 <section id="painel-status" class="linha" aria-live="polite">
-  <p id="status-texto">Carregando status...</p>
+  <p id="status-texto" role="status">Carregando status...</p>
+  {% include "_progresso.html" %}
   <button type="button" class="btn btn--primario" data-acao="atualizar-agora">Atualizar agora</button>
 </section>
 

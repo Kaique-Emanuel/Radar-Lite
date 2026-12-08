@@ -182,6 +182,62 @@ ol {
   min-width: 0;
 }
 
+#painel-status {
+  width: 100%;
+}
+
+#status-texto {
+  flex: 1 1 auto;
+}
+
+.status-progresso {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-card);
+  color: var(--cor-texto);
+}
+
+.status-progresso[hidden] {
+  display: none;
+}
+
+.status-progresso__etapa {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.status-progresso__trilho {
+  width: 100%;
+  height: 14px;
+  overflow: hidden;
+  border: 1px solid var(--cor-borda);
+  border-radius: 999px;
+  background: var(--cor-btn-secundario);
+}
+
+.status-progresso__preenchimento {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cor-primaria);
+  transition: width 0.25s ease-out;
+}
+
+.status-progresso__detalhe,
+.status-progresso__percentual {
+  margin: 8px 0 0;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.status-progresso__percentual {
+  font-size: var(--fonte-pequena);
+}
+
 .grade {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
@@ -764,6 +820,14 @@ dialog.modal section:last-child {
 
 /* 9. Responsivo */
 @media (max-width: 640px) {
+  #painel-status {
+    align-items: stretch;
+  }
+
+  #painel-status > button {
+    flex: 1 1 100%;
+  }
+
   .barra > div {
     align-items: flex-start;
     flex-direction: column;
@@ -814,6 +878,12 @@ dialog.modal section:last-child {
 
   .modal__corpo {
     max-height: calc(100vh - 132px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-progresso__preenchimento {
+    transition: none;
   }
 }
 

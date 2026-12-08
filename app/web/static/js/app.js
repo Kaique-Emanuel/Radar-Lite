@@ -105,6 +105,7 @@
   const confirmar = dialogo?.querySelector('[data-confirmar-apagar]');
   const cancelar = dialogo?.querySelector('[data-cancelar-apagar]');
   const campoConfirmacao = formulario?.querySelector('[name="confirmar_apagar"]');
+  const numeroPtBr = new Intl.NumberFormat('pt-BR');
 
   if (!formulario || !dialogo || !texto || !erro || !confirmar
       || !cancelar || !campoConfirmacao) {
@@ -152,7 +153,10 @@
 
       const modalidades = dados.por_modalidade
         .filter((item) => item.apagar > 0)
-        .map((item) => ({ quantidade: item.apagar, nome: item.nome }));
+        .map((item) => ({
+          quantidade: numeroPtBr.format(item.apagar),
+          nome: item.nome,
+        }));
       const descricaoModalidades = modalidades.length === 1
         ? `de ${modalidades[0].nome}`
         : `: ${modalidades.map((item) => `${item.quantidade} de ${item.nome}`).join('; ')}`;
@@ -162,9 +166,18 @@
           .filter((item) => item.uf !== uf)
           .reduce((total, item) => total + item.apagar, 0)
         : 0;
-      texto.textContent = `Serão apagadas ${dados.total_apagar} licitações `
-        + `${descricaoModalidades}${outrasUfs ? ` (e ${outrasUfs} de outras UFs)` : ''}. `
-        + `${dados.total_preservadas} licitações em Meus pregões serão mantidas. Continuar?`;
+      const totalApagar = Number(dados.total_apagar) || 0;
+      const preservadas = Number(dados.total_preservadas) || 0;
+      const outrasUfsTexto = outrasUfs
+        ? ` (e ${numeroPtBr.format(outrasUfs)} de outra${outrasUfs === 1 ? '' : 's'} UF${outrasUfs === 1 ? '' : 's'})`
+        : '';
+      const frasePreservadas = preservadas === 1
+        ? '1 licitação em Meus pregões será mantida.'
+        : `${numeroPtBr.format(preservadas)} licitações em Meus pregões serão mantidas.`;
+      texto.textContent = `Serão apagadas ${numeroPtBr.format(totalApagar)} `
+        + `${totalApagar === 1 ? 'licitação' : 'licitações'} `
+        + `${descricaoModalidades}${outrasUfsTexto}. `
+        + `${frasePreservadas} Continuar?`;
       dialogo.showModal();
     } catch (falha) {
       erro.textContent = falha instanceof Error

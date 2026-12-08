@@ -58,6 +58,10 @@ inconsistente, faz uma varredura completa. Dias anteriores continuam sendo varri
 se o prazo de oito minutos interromper um deles, a próxima execução retoma da última página
 concluída. O modo completo pode ser forçado com a configuração `coleta_modo=completa`.
 
+Durante cargas e verificações, a tela inicial e as Configurações mostram o progresso,
+os itens recebidos e gravados e uma estimativa de tempo restante. A estimativa aparece
+depois das primeiras páginas e o percentual pode ser aproximado enquanto faltam totais.
+
 Modalidades disponíveis: Pregão - Eletrônico, Dispensa, Concorrência - Eletrônica,
 Credenciamento e Inexigibilidade. Marcar mais modalidades deixa a primeira busca mais demorada.
 As oportunidades e os avisos respeitam as modalidades e o estado selecionados. Ao desmarcar
@@ -150,7 +154,7 @@ app/
 - [ ] Cadastro inicial no primeiro uso
 - [x] Prévia e confirmação ao apagar licitações fora das modalidades/estado selecionados,
   preservando "Meus pregões"
-- [ ] Barra de progresso na busca, com quantidade coletada e tempo estimado
+- [x] Barra de progresso na busca, com quantidade coletada e tempo estimado
 - [ ] Releases no GitHub e atualização automática do programa
 - [x] Versão exibida na interface e endpoint de saúde
 - [x] Migrações versionadas e backup do banco antes de atualizar o schema
