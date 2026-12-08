@@ -6,16 +6,21 @@
   <div class="aviso aviso--warning">A pasta configurada não foi encontrada; usando a pasta padrão por enquanto.</div>
 {% endif %}
 {% if c.busca_definida != "1" %}
-  <div class="aviso aviso--info">Primeiro passo: abra Configurações, escolha seu estado e conecte o Telegram.</div>
+  <div class="aviso aviso--warning">
+    Configure a busca para começar. Sem uma busca definida, o Radar não executa verificações.
+    <button type="button" class="btn btn--contorno btn--pequeno"
+            data-abrir-modal="modal-cadastro">Configurar busca</button>
+  </div>
 {% endif %}
 {% if c.carga_status == "rodando" %}
   <div class="aviso aviso--info">
-    Carregando as licitações iniciais. A primeira busca pode levar de 20 a 40 minutos.
+    Carregando as licitações iniciais. A primeira busca pode levar de 20 a 40 minutos por modalidade.
     Mantenha o computador ligado e o Radar aberto; acompanhe o progresso abaixo.
   </div>
 {% elif c.busca_definida == "1" and c.carga_feita != "1" %}
   <div class="aviso aviso--info">
-    A primeira busca pode levar de 20 a 40 minutos. Mantenha o computador ligado e o Radar aberto.
+    A primeira busca pode levar de 20 a 40 minutos por modalidade.
+    Mantenha o computador ligado e o Radar aberto.
   </div>
 {% endif %}
 
@@ -51,6 +56,7 @@
 {% endblock %}
 
 {% block modais %}
+  {% include "_cadastro.html" %}
   {% include "_config.html" %}
   {% include "_interesses.html" %}
   {% include "_participar.html" %}

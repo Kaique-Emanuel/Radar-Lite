@@ -351,7 +351,7 @@ def salvar_busca_servico(
     if (uf and uf not in UFS) or intervalo not in INTERVALOS:
         return _volta("invalido", abrir=abrir)
     interesse_novo = None
-    if termo.strip():
+    if termo.strip() or valor_minimo.strip() or interesse_uf.strip() or avisar_abertas == "on":
         try:
             interesse_novo = preparar_interesse(
                 termo, interesse_uf, valor_minimo, avisar_abertas,

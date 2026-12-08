@@ -6,7 +6,9 @@
   <title>{% block titulo %}Radar de Licitações{% endblock %}</title>
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
-<body data-abrir="{{ abrir or '' }}">
+{% set c = config_atual() %}
+<body data-abrir="{{ abrir or '' }}"
+      data-cadastro-auto="{{ '1' if c.cadastro_v2 != '1' else '0' }}">
   <header class="barra">
     {% include "_navbar.html" %}
   </header>

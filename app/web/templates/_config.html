@@ -97,7 +97,7 @@
 
     <section>
       <h3>Busca</h3>
-      <form method="post" action="/config/busca" class="grade">
+      <form method="post" action="/config/busca" class="grade" data-busca-form>
         <input type="hidden" name="confirmar_apagar" value="">
         <div>
           <label for="configUf" class="rotulo">Estado</label>
@@ -125,10 +125,16 @@
         %}
           {% include "_grupo_modalidades.html" %}
         {% endwith %}
+        <div class="aviso aviso--warning"
+             data-aviso-demora
+             {% if c.uf and c.modalidades_selecionadas|length < 3 %}hidden{% endif %}>
+          Isso pode levar muitas horas. Recomendamos escolher o seu estado.
+        </div>
         <button class="btn btn--primario" type="submit">Salvar</button>
       </form>
       <p class="ajuda">
         Marcar mais modalidades deixa a primeira busca mais demorada.
+        Os interesses filtram avisos e oportunidades, não a carga inicial do PNCP.
         Mudar o estado também recarrega as licitações.
       </p>
     </section>

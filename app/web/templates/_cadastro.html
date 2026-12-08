@@ -1,0 +1,100 @@
+{% set c = config_atual() %}
+{% set aviso_cadastro = c.mensagens.get(request.query_params.get('m')) %}
+<dialog id="modal-cadastro" class="modal modal--cadastro"
+        aria-labelledby="titulo-cadastro"
+        {% if c.busca_definida != "1" %}data-cadastro-bloqueado="1"{% endif %}>
+  <header class="modal__topo">
+    <h2 id="titulo-cadastro">Vamos configurar sua busca</h2>
+    {% if c.busca_definida == "1" %}
+      <button type="button" class="modal__fechar" data-fechar-modal
+              aria-label="Fechar">×</button>
+    {% endif %}
+  </header>
+  <div class="modal__corpo">
+    {% if aviso_cadastro %}
+      <div class="aviso aviso--{{ aviso_cadastro[0] }}">{{ aviso_cadastro[1] }}</div>
+    {% endif %}
+    {% if c.busca_definida == "1" %}
+      <p class="aviso aviso--info">
+        A configuração inicial ganhou novas opções. Confira sua busca; se não mudar nada,
+        seus dados não serão apagados nem recarregados.
+      </p>
+    {% else %}
+      <p class="texto-suave">
+        Sem uma busca definida, o Radar não executa verificações. Escolha as modalidades,
+        o estado e a frequência para começar.
+      </p>
+    {% endif %}
+
+    <form method="post" action="/config/cadastro" class="grade"
+          data-busca-form data-cadastro-form>
+      <input type="hidden" name="confirmar_apagar" value="">
+      <div>
+        <label for="cadastroUf" class="rotulo">Estado</label>
+        <select id="cadastroUf" name="uf" class="campo">
+          <option value="" {{ 'selected' if not c.uf }}>Todos</option>
+          {% for uf in c.ufs %}
+            <option value="{{ uf }}" {{ 'selected' if c.uf == uf }}>{{ uf }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="cadastroIntervalo" class="rotulo">Verificar a cada</label>
+        <select id="cadastroIntervalo" name="intervalo" class="campo">
+          {% for valor, nome in c.intervalos.items() %}
+            <option value="{{ valor }}" {{ 'selected' if c.intervalo == valor }}>{{ nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% with
+        titulo="Modalidades",
+        titulo_id="cadastroModalidadesTitulo",
+        campo="modalidades",
+        modalidades=c.modalidades,
+        selecionadas=c.modalidades_selecionadas
+      %}
+        {% include "_grupo_modalidades.html" %}
+      {% endwith %}
+      <p class="ajuda cadastro__expectativa">
+        A primeira busca pode levar de 20 a 40 minutos por modalidade.
+        Mantenha o computador ligado e o Radar aberto.
+      </p>
+      <div class="aviso aviso--warning cadastro__aviso-longo"
+           data-aviso-demora hidden>
+        Isso pode levar muitas horas. Recomendamos escolher o seu estado.
+      </div>
+
+      <fieldset class="cadastro__interesse">
+        <legend>Primeiro interesse (opcional)</legend>
+        <p class="ajuda">
+          Cadastre uma palavra ou expressão para encontrar oportunidades.
+          Ela filtra a lista e os avisos, não a carga inicial.
+        </p>
+        <input type="hidden" name="interesse_uf" value="">
+        <div>
+          <label for="cadastroTermo" class="rotulo">Termo</label>
+          <input id="cadastroTermo" name="termo" class="campo"
+                 placeholder="Ex.: merenda escolar" maxlength="80">
+        </div>
+        <div>
+          <label for="cadastroValorMinimo" class="rotulo">Valor mínimo (opcional)</label>
+          <input id="cadastroValorMinimo" name="valor_minimo" class="campo"
+                 placeholder="Ex.: 50.000,00">
+        </div>
+        <label class="check">
+          <input class="check__input" type="checkbox" name="avisar_abertas">
+          <span>Avisar também as já abertas</span>
+        </label>
+      </fieldset>
+
+      <div class="linha cadastro__acoes">
+        {% if c.busca_definida != "1" %}
+          <button type="button" class="btn btn--contorno"
+                  data-configurar-depois>Configurar depois</button>
+        {% endif %}
+        <button class="btn btn--primario" type="submit">Concluir e buscar</button>
+      </div>
+    </form>
+    <p class="ajuda">Próximo passo: conecte o Telegram em Configurações para receber avisos.</p>
+  </div>
+</dialog>

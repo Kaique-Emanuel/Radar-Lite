@@ -44,9 +44,16 @@ agendador (APScheduler)
         4. casa as novas com os interesses e avisa
 ```
 
+Na primeira execução, um cadastro orienta a escolha de modalidades, estado e frequência.
+Sem uma busca definida, o Radar não executa verificações. A primeira busca pode levar de
+20 a 40 minutos por modalidade; escolher "Todos" os estados ou três ou mais modalidades
+pode levar muitas horas. Mantenha o computador ligado e o Radar aberto. É possível cadastrar
+um primeiro interesse nessa etapa e conectar o Telegram depois em Configurações.
+
 Na primeira busca, o Radar carrega as contratações com propostas abertas (janela de 180 dias)
-**sem gerar avisos**, para não inundar o Telegram. Depois disso, só o que for publicado
-a partir dali dispara alerta.
+**sem gerar avisos**, para não inundar o Telegram. A API do PNCP não filtra essa carga por
+palavra-chave: os interesses filtram a lista de oportunidades e os avisos, não os registros
+gravados. Depois da carga inicial, só o que for publicado a partir dali dispara alerta.
 
 Para reduzir o tempo dos ciclos, o Radar guarda, por modalidade e estado, a publicação mais
 recente vista no dia atual — inclusive as que não têm prazo de encerramento e não entram no
@@ -61,7 +68,6 @@ concluída. O modo completo pode ser forçado com a configuração `coleta_modo=
 Durante cargas e verificações, a tela inicial e as Configurações mostram o progresso,
 os itens recebidos e gravados e uma estimativa de tempo restante. A estimativa aparece
 depois das primeiras páginas e o percentual pode ser aproximado enquanto faltam totais.
-A primeira busca pode levar de 20 a 40 minutos: mantenha o computador ligado e o Radar aberto.
 Se a conexão falhar, a carga salva cada página concluída, retoma com uma página de sobreposição
 e tenta novamente antes de agendar novas tentativas automáticas com espera crescente. Se o PNCP
 ficar sem responder, o Radar informa a espera, mas continua tentando; não é necessário reiniciá-lo.
@@ -157,7 +163,7 @@ app/
 
 ## Em desenvolvimento
 
-- [ ] Cadastro inicial no primeiro uso
+- [x] Cadastro inicial no primeiro uso, com edição posterior e interesse opcional
 - [x] Prévia e confirmação ao apagar licitações fora das modalidades/estado selecionados,
   preservando "Meus pregões"
 - [x] Barra de progresso na busca, com quantidade coletada e tempo estimado

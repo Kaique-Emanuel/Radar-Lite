@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+import re
 
 import pytest
 from fastapi import FastAPI
@@ -301,6 +302,54 @@ def test_setup_saves_search_interest_and_registration_flag(ambiente):
     assert len(cargas) == 1
 
 
+def test_new_install_opens_setup_with_recommended_modalities(ambiente):
+    _, cliente, _, _ = ambiente
+
+    pagina = cliente.get("/")
+
+    assert 'data-cadastro-auto="1"' in pagina.text
+    assert 'id="modal-cadastro"' in pagina.text
+    assert 'data-cadastro-bloqueado="1"' in pagina.text
+    assert "Configurar depois" in pagina.text
+    assert "Sem uma busca definida" in pagina.text
+    assert re.search(r'value="6"\s+checked', pagina.text)
+    assert re.search(r'value="8"\s+checked', pagina.text)
+
+
+def test_legacy_setup_is_prefilled_and_repeats_until_completed(ambiente):
+    fabrica, cliente, _, _ = ambiente
+    _configurar(fabrica, uf="SP", modalidades="8", carregadas="8")
+    with fabrica() as sessao:
+        sessao.add(Configuracao(chave="cadastro_v2", valor="0"))
+        sessao.commit()
+
+    pagina = cliente.get("/")
+
+    assert 'data-cadastro-auto="1"' in pagina.text
+    assert "A configuração inicial ganhou novas opções." in pagina.text
+    assert '<option value="SP" selected>SP</option>' in pagina.text
+    assert '<option value="2" selected>2 horas</option>' in pagina.text
+    assert re.search(r'value="8"\s+checked', pagina.text)
+    assert not re.search(r'value="6"\s+checked', pagina.text)
+
+    with fabrica() as sessao:
+        sessao.get(Configuracao, "cadastro_v2").valor = "1"
+        sessao.commit()
+    concluida = cliente.get("/")
+    assert 'data-cadastro-auto="0"' in concluida.text
+
+
+def test_settings_form_warns_when_state_is_all(ambiente):
+    fabrica, cliente, _, _ = ambiente
+    _configurar(fabrica, uf="", modalidades="8", carregadas="8")
+
+    pagina = cliente.get("/")
+
+    formulario_config = pagina.text.split('action="/config/busca"', 1)[1].split("</form>", 1)[0]
+    aviso = formulario_config.split("data-aviso-demora", 1)[1].split(">", 1)[0]
+    assert "hidden" not in aviso
+
+
 def test_legacy_setup_without_changes_only_sets_flag(ambiente):
     fabrica, cliente, cargas, _ = ambiente
     _configurar(fabrica, modalidades="6,8", carregadas="6,8")
@@ -381,6 +430,33 @@ def test_settings_and_setup_share_the_same_save_service(ambiente, monkeypatch):
     assert chamadas == [False, True]
     with fabrica() as sessao:
         assert sessao.get(Configuracao, "cadastro_v2").valor == "1"
+
+
+def test_cycles_are_not_scheduled_or_run_before_search_setup(ambiente, monkeypatch):
+    from app import main
+
+    agendamentos = []
+    scheduler = type(
+        "SchedulerFake",
+        (),
+        {
+            "get_job": lambda _self, _job_id: None,
+            "add_job": lambda _self, *args, **kwargs: agendamentos.append(args),
+        },
+    )()
+    executados = []
+    monkeypatch.setattr(main, "agendador", scheduler)
+    monkeypatch.setattr(
+        main.config_db, "ler",
+        lambda _fabrica, chave, padrao=None: None,
+    )
+    monkeypatch.setattr(main, "executar_ciclo", lambda _fabrica: executados.append(True))
+
+    main.agendar()
+    main.rodar_ciclo()
+
+    assert agendamentos == []
+    assert executados == []
 
 
 def test_adding_modality_schedules_load_after_releasing_lock(ambiente):

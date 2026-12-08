@@ -3,11 +3,18 @@
     interesses: 'modal-interesses',
     config: 'modal-config',
     pregoes: 'modal-pregoes',
+    cadastro: 'modal-cadastro',
   };
   const modalInicial = modaisPorNome[document.body.dataset.abrir];
   if (modalInicial) {
     document.getElementById(modalInicial)?.showModal();
+  } else if (document.body.dataset.cadastroAuto === '1') {
+    document.getElementById('modal-cadastro')?.showModal();
   }
+
+  document.querySelectorAll('dialog[data-cadastro-bloqueado="1"]').forEach((dialogo) => {
+    dialogo.addEventListener('cancel', (event) => event.preventDefault());
+  });
 
   document.addEventListener('click', async (event) => {
     if (!(event.target instanceof Element)) {
@@ -77,7 +84,16 @@
       return;
     }
 
+    const configurarDepois = event.target.closest('[data-configurar-depois]');
+    if (configurarDepois) {
+      configurarDepois.closest('dialog')?.close();
+      return;
+    }
+
     if (event.target instanceof HTMLDialogElement) {
+      if (event.target.dataset.cadastroBloqueado === '1') {
+        return;
+      }
       event.target.close();
     }
   });
@@ -98,24 +114,29 @@
 })();
 
 (() => {
-  const formulario = document.querySelector('form[action="/config/busca"]');
+  const formularios = [...document.querySelectorAll('form[data-busca-form]')];
   const dialogo = document.getElementById('modal-confirmar-apagar');
   const texto = document.getElementById('texto-confirmar-apagar');
   const erro = document.getElementById('erro-previa-apagar');
   const confirmar = dialogo?.querySelector('[data-confirmar-apagar]');
   const cancelar = dialogo?.querySelector('[data-cancelar-apagar]');
-  const campoConfirmacao = formulario?.querySelector('[name="confirmar_apagar"]');
   const numeroPtBr = new Intl.NumberFormat('pt-BR');
 
-  if (!formulario || !dialogo || !texto || !erro || !confirmar
-      || !cancelar || !campoConfirmacao) {
+  if (!formularios.length || !dialogo || !texto || !erro || !confirmar || !cancelar) {
     return;
   }
 
+  let formularioAtivo = null;
   let botaoOrigem = null;
 
   document.addEventListener('submit', async (event) => {
-    if (event.target !== formulario) {
+    if (!(event.target instanceof HTMLFormElement)
+        || !formularios.includes(event.target)) {
+      return;
+    }
+    const formulario = event.target;
+    const campoConfirmacao = formulario.querySelector('[name="confirmar_apagar"]');
+    if (!campoConfirmacao) {
       return;
     }
     if (formulario.dataset.confirmarEnvio === '1') {
@@ -126,6 +147,7 @@
     event.preventDefault();
     erro.hidden = true;
     erro.textContent = '';
+    formularioAtivo = formulario;
     botaoOrigem = event.submitter;
 
     try {
@@ -190,10 +212,37 @@
 
   cancelar.addEventListener('click', () => dialogo.close());
   confirmar.addEventListener('click', () => {
+    if (!formularioAtivo) {
+      return;
+    }
+    const campoConfirmacao = formularioAtivo.querySelector('[name="confirmar_apagar"]');
+    if (!campoConfirmacao) {
+      return;
+    }
     campoConfirmacao.value = '1';
     dialogo.close();
-    formulario.dataset.confirmarEnvio = '1';
-    formulario.requestSubmit(botaoOrigem || undefined);
+    formularioAtivo.dataset.confirmarEnvio = '1';
+    formularioAtivo.requestSubmit(botaoOrigem || undefined);
+  });
+})();
+
+(() => {
+  document.querySelectorAll('[data-aviso-demora]').forEach((aviso) => {
+    const formulario = aviso.closest('form');
+    const estado = formulario?.elements.namedItem('uf');
+    if (!(estado instanceof HTMLSelectElement)) {
+      return;
+    }
+
+    function atualizarAviso() {
+      const modalidadesMarcadas = formulario.querySelectorAll(
+        'input[name="modalidades"]:checked',
+      ).length;
+      aviso.hidden = Boolean(estado.value) && modalidadesMarcadas < 3;
+    }
+
+    formulario.addEventListener('change', atualizarAviso);
+    atualizarAviso();
   });
 })();
 

@@ -28,6 +28,9 @@ CARGA_RETRY_MINUTOS = (2, 5, 10, 15)
 
 
 def rodar_ciclo() -> None:
+    if config_db.ler(Fabrica, "busca_definida") != "1":
+        log.info("ciclo ignorado: busca ainda não foi configurada")
+        return
     try:
         log.info("ciclo concluído: %s", executar_ciclo(Fabrica))
     except Exception:
@@ -121,6 +124,10 @@ def tentar_carga() -> bool:
 
 
 def agendar() -> None:
+    if config_db.ler(Fabrica, "busca_definida") != "1":
+        if agendador.get_job("ciclo"):
+            agendador.remove_job("ciclo")
+        return
     horas = float(config_db.ler(Fabrica, "intervalo_horas", "2"))
     agendador.add_job(rodar_ciclo, "interval", hours=horas, id="ciclo",
                       max_instances=1, coalesce=True, replace_existing=True)

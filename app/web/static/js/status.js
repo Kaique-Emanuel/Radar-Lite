@@ -170,9 +170,18 @@
       exibirBotaoAtualizar(false);
       if (botaoTentarCarga) {
         exibirBotaoTentarCarga(true);
-        botaoTentarCarga.disabled = false;
+        botaoTentarCarga.disabled = status.estado === 'rodando';
         botaoTentarCarga.textContent = 'Tentar novamente';
       }
+      exibirBotaoAtualizar(false);
+      return;
+    }
+
+    if (status.busca_definida !== true) {
+      atualizarWidgets(progresso, false, false);
+      texto.textContent = 'Configure sua busca para iniciar as verificações.';
+      exibirBotaoAtualizar(false);
+      exibirBotaoTentarCarga(false);
       return;
     }
 

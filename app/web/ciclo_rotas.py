@@ -37,6 +37,7 @@ def status_ciclo(request: Request):
         "carga": config_db.ler(Fabrica, "carga_status"),
         "carga_tentativa": _tentativa_carga(),
         "carga_proxima_tentativa": config_db.ler(Fabrica, "carga_proxima_tentativa"),
+        "busca_definida": config_db.ler(Fabrica, "busca_definida") == "1",
         "carga_pendente": (
             config_db.ler(Fabrica, "busca_definida") == "1"
             and config_db.ler(Fabrica, "carga_feita") != "1"

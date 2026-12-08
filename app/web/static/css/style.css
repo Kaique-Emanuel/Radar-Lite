@@ -1402,3 +1402,64 @@ dialog.modal[open] {
   border-color: var(--cor-linha-azul);
   box-shadow: 0 6px 18px rgb(0 0 0 / 24%);
 }
+
+dialog.modal--cadastro {
+  width: min(720px, calc(100vw - 32px));
+}
+
+#modal-cadastro form[data-busca-form] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+#modal-cadastro .grupo-checks,
+#modal-cadastro .cadastro__expectativa,
+#modal-cadastro [data-aviso-demora],
+#modal-cadastro .cadastro__interesse,
+#modal-cadastro .cadastro__acoes {
+  grid-column: 1 / -1;
+}
+
+#modal-cadastro .cadastro__expectativa,
+#modal-config [data-aviso-demora] {
+  margin-bottom: 0;
+}
+
+.cadastro__interesse {
+  display: grid;
+  min-width: 0;
+  padding: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+.cadastro__interesse legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.cadastro__interesse .ajuda,
+.cadastro__interesse .check {
+  grid-column: 1 / -1;
+}
+
+.cadastro__acoes {
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  #modal-cadastro form[data-busca-form],
+  .cadastro__interesse {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #modal-cadastro .cadastro__acoes {
+    align-items: stretch;
+  }
+
+  #modal-cadastro .cadastro__acoes .btn {
+    flex: 1 1 100%;
+  }
+}

@@ -59,6 +59,7 @@ def test_error_status_keeps_pending_flag_without_exposing_exception(tmp_path, mo
         estado = resposta.json()
         assert estado["carga"] == "erro"
         assert estado["carga_pendente"] is True
+        assert estado["busca_definida"] is True
         assert "carga_erro" not in estado
         assert "PNCPError" not in resposta.text
         assert estado["carga_tentativa"] == 2
