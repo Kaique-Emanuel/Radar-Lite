@@ -22,9 +22,12 @@
 <section id="painel-status" class="linha" aria-live="polite">
   <p id="status-texto" role="status">Carregando status...</p>
   {% include "_progresso.html" %}
-  <button type="button" class="btn btn--primario" data-acao="atualizar-agora">Atualizar agora</button>
+  <button type="button" class="btn btn--primario" data-acao="atualizar-agora"
+          {% if c.carga_status == "rodando" or (c.busca_definida == "1" and c.carga_feita != "1") %}
+          hidden{% endif %}>Atualizar agora</button>
   <button type="button" class="btn btn--contorno" data-acao="tentar-carga"
-          style="display: none">Tentar agora</button>
+          {% if c.carga_status == "rodando" or c.busca_definida != "1" or c.carga_feita == "1" %}
+          hidden{% endif %}>Tentar novamente</button>
 </section>
 
 <div class="linha">

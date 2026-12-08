@@ -35,7 +35,6 @@ def status_ciclo(request: Request):
         "erro": config_db.ler(Fabrica, "ciclo_erro"),
         "proxima": request.app.state.proxima_execucao(),
         "carga": config_db.ler(Fabrica, "carga_status"),
-        "carga_erro": config_db.ler(Fabrica, "carga_erro"),
         "carga_tentativa": _tentativa_carga(),
         "carga_proxima_tentativa": config_db.ler(Fabrica, "carga_proxima_tentativa"),
         "carga_pendente": (

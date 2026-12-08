@@ -33,13 +33,16 @@ def _app_com_banco(tmp_path, monkeypatch):
     return app, fabrica, engine
 
 
-def test_error_status_keeps_pending_flag_and_exposes_retry_cause(tmp_path, monkeypatch):
+def test_error_status_keeps_pending_flag_without_exposing_exception(tmp_path, monkeypatch):
     app, fabrica, engine = _app_com_banco(tmp_path, monkeypatch)
     with fabrica() as sessao:
         sessao.add_all([
             Configuracao(chave="busca_definida", valor="1"),
             Configuracao(chave="carga_status", valor="erro"),
-            Configuracao(chave="carga_erro", valor="PNCP indisponível"),
+            Configuracao(
+                chave="carga_erro",
+                valor="PNCPError: PNCP indisponível",
+            ),
             Configuracao(chave="carga_tentativa", valor="2"),
             Configuracao(
                 chave="carga_proxima_tentativa",
@@ -56,7 +59,8 @@ def test_error_status_keeps_pending_flag_and_exposes_retry_cause(tmp_path, monke
         estado = resposta.json()
         assert estado["carga"] == "erro"
         assert estado["carga_pendente"] is True
-        assert estado["carga_erro"] == "PNCP indisponível"
+        assert "carga_erro" not in estado
+        assert "PNCPError" not in resposta.text
         assert estado["carga_tentativa"] == 2
         assert estado["carga_proxima_tentativa"] == "2026-12-08T17:30:00-03:00"
     finally:

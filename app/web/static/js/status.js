@@ -52,6 +52,11 @@
     botaoTentarCarga.style.display = exibir ? '' : 'none';
   }
 
+  function exibirBotaoAtualizar(exibir) {
+    botao.hidden = !exibir;
+    botao.style.display = exibir ? '' : 'none';
+  }
+
   function textoEta(progresso) {
     if (progresso.eta_segundos === null || progresso.eta_segundos === undefined) {
       return 'calculando…';
@@ -143,49 +148,49 @@
 
   function renderizar(status) {
     const progresso = status.progresso || {};
-    const ativo = status.estado === 'rodando' || status.carga === 'rodando';
+    const cargaRodando = status.carga === 'rodando';
+    const operacaoRodando = status.estado === 'rodando' || cargaRodando;
     const aguardandoCarga = status.carga_pendente === true;
 
-    if (ativo) {
+    if (cargaRodando) {
       operacaoVista = true;
       aguardandoManual = false;
-      const semProgresso = Number(progresso.segundos_sem_progresso) || 0;
-      const limite = Math.max(
-        180,
-        Number(progresso.limite_sem_progresso_segundos) || 180,
-      );
-      const demorando = progresso.etapa !== 'enviando' && semProgresso >= limite;
-      const minutos = Math.ceil(semProgresso / 60);
-      texto.textContent = demorando
-        ? `O PNCP está sem resposta há ${formatarQuantidade(minutos)} `
-          + `min. O Radar continua tentando; não precisa reiniciar.`
-        : 'Operação em andamento.';
-      botao.disabled = true;
-      botao.textContent = 'Há uma operação em andamento';
+      texto.textContent = 'Há uma carga em andamento';
+      exibirBotaoAtualizar(false);
       exibirBotaoTentarCarga(false);
       atualizarWidgets(progresso, true, false);
       return;
     }
 
-    botao.disabled = false;
-    botao.textContent = 'Atualizar agora';
-    if (status.carga === 'erro') {
+    if (status.carga === 'erro' || aguardandoCarga) {
       atualizarWidgets(progresso, false, false);
-      texto.textContent = `A carga inicial falhou: ${status.carga_erro || 'erro não informado'}.`
-        + textoRetentativa(status);
+      texto.textContent = status.carga === 'erro'
+        ? `Não consegui carregar as licitações do PNCP.${textoRetentativa(status)}`
+        : 'A carga inicial está começando...';
+      exibirBotaoAtualizar(false);
       if (botaoTentarCarga) {
         exibirBotaoTentarCarga(true);
         botaoTentarCarga.disabled = false;
+        botaoTentarCarga.textContent = 'Tentar novamente';
       }
       return;
     }
+
     exibirBotaoTentarCarga(false);
-    if (aguardandoCarga) {
-      texto.textContent = 'A carga inicial está começando...';
-      atualizarWidgets(progresso, false, true);
+    if (operacaoRodando) {
+      operacaoVista = true;
+      aguardandoManual = false;
+      texto.textContent = 'Operação em andamento.';
+      exibirBotaoAtualizar(true);
+      botao.disabled = true;
+      botao.textContent = 'Há uma operação em andamento';
+      atualizarWidgets(progresso, true, false);
       return;
     }
 
+    exibirBotaoAtualizar(true);
+    botao.disabled = false;
+    botao.textContent = 'Atualizar agora';
     atualizarWidgets(progresso, false, false);
     if (status.erro) {
       texto.textContent = `A última verificação falhou: ${status.erro}. Tente de novo.`;
