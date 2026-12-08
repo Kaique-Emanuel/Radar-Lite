@@ -54,7 +54,10 @@ def endereco_antigo():
 
 @router.get("/")
 def inicio(request: Request, interesse_txt: str | None = Query(None, alias="interesse"),
-           abrir: str | None = None, erro: str | None = None):
+           abrir: str | None = None, erro: str | None = None,
+           apagadas: int | None = Query(None, ge=0),
+           carregando: str | None = None,
+           compactacao_falhou: str | None = None):
     interesse = int(interesse_txt) if interesse_txt and interesse_txt.isascii() and interesse_txt.isdigit() else None
     with Fabrica() as sessao:
         todos = list(sessao.scalars(select(Interesse).order_by(Interesse.id.desc())))
@@ -79,6 +82,8 @@ def inicio(request: Request, interesse_txt: str | None = Query(None, alias="inte
         "itens": itens, "ativos": ativos, "selecionado": interesse,
         "lista": lista[:200], "total": len(lista),
         "ufs": UFS, "abrir": abrir, "erro": erro,
+        "apagadas": apagadas, "carregando": carregando == "1",
+        "compactacao_falhou": compactacao_falhou == "1",
         "pregoes": pregoes,
         "participando": {participacao.licitacao_id for participacao, _ in pregoes},
     })

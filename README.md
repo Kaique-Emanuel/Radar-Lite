@@ -50,6 +50,9 @@ a partir dali dispara alerta.
 
 Modalidades disponíveis: Pregão - Eletrônico, Dispensa, Concorrência - Eletrônica,
 Credenciamento e Inexigibilidade. Marcar mais modalidades deixa a primeira busca mais demorada.
+As oportunidades e os avisos respeitam as modalidades e o estado selecionados. Ao desmarcar
+modalidades ou restringir o estado, o Radar mostra uma prévia e pede confirmação antes de
+apagar as licitações que saíram da busca; as de **Meus pregões** são preservadas.
 
 ## Stack
 
@@ -135,7 +138,8 @@ app/
 ## Em desenvolvimento
 
 - [ ] Cadastro inicial no primeiro uso
-- [ ] Apagar do banco os dados de modalidades desmarcadas
+- [x] Prévia e confirmação ao apagar licitações fora das modalidades/estado selecionados,
+  preservando "Meus pregões"
 - [ ] Barra de progresso na busca, com quantidade coletada e tempo estimado
 - [ ] Releases no GitHub e atualização automática do programa
 - [x] Versão exibida na interface e endpoint de saúde

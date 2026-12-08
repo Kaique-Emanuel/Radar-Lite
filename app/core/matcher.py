@@ -5,6 +5,8 @@ from datetime import datetime
 from sqlalchemy import or_, select
 from sqlalchemy.orm import sessionmaker
 
+from app.core.modalidades import ler_modalidades
+from app.storage import config_db
 from app.storage.models import Interesse, Licitacao, Notificacao
 
 
@@ -25,10 +27,16 @@ def casa(licitacao: Licitacao, interesse: Interesse) -> bool:
 
 def licitacoes_do_interesse(fabrica: sessionmaker, interesse: Interesse) -> list[Licitacao]:
     """Licitações ainda abertas que casam com o interesse (para a tela de oportunidades)."""
+    modalidades = ler_modalidades(fabrica)
+    uf = config_db.ler(fabrica, "uf") or None
     with fabrica() as sessao:
         consulta = select(Licitacao).where(
+            Licitacao.modalidade_id.in_(modalidades),
             or_(Licitacao.encerramento.is_(None), Licitacao.encerramento > datetime.now())
-        ).order_by(Licitacao.encerramento)
+        )
+        if uf:
+            consulta = consulta.where(Licitacao.uf == uf)
+        consulta = consulta.order_by(Licitacao.encerramento)
         return [l for l in sessao.scalars(consulta) if casa(l, interesse)]
 
 
@@ -39,6 +47,8 @@ def avisos_pendentes(fabrica: sessionmaker) -> list[tuple[str, int]]:
     ao cadastrar um interesse novo) e ainda abertas. Falhas de envio são retomadas
     na rodada seguinte, porque o par continua sem registro em 'notificacoes'.
     """
+    modalidades = ler_modalidades(fabrica)
+    uf = config_db.ler(fabrica, "uf") or None
     with fabrica() as sessao:
         interesses = list(sessao.scalars(select(Interesse).where(Interesse.ativo.is_(True))))
         ja_avisados = set(sessao.execute(select(Notificacao.licitacao_id, Notificacao.interesse_id)))
@@ -46,8 +56,11 @@ def avisos_pendentes(fabrica: sessionmaker) -> list[tuple[str, int]]:
         for i in interesses:
             consulta = select(Licitacao).where(
                 Licitacao.visto_em >= i.criado_em,
+                Licitacao.modalidade_id.in_(modalidades),
                 or_(Licitacao.encerramento.is_(None), Licitacao.encerramento > datetime.now()),
             )
+            if uf:
+                consulta = consulta.where(Licitacao.uf == uf)
             for l in sessao.scalars(consulta):
                 if (l.id, i.id) not in ja_avisados and casa(l, i):
                     pendentes.append((l.encerramento or datetime.max, l.id, i.id))

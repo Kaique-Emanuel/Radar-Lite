@@ -98,6 +98,93 @@
 })();
 
 (() => {
+  const formulario = document.querySelector('form[action="/config/busca"]');
+  const dialogo = document.getElementById('modal-confirmar-apagar');
+  const texto = document.getElementById('texto-confirmar-apagar');
+  const erro = document.getElementById('erro-previa-apagar');
+  const confirmar = dialogo?.querySelector('[data-confirmar-apagar]');
+  const cancelar = dialogo?.querySelector('[data-cancelar-apagar]');
+  const campoConfirmacao = formulario?.querySelector('[name="confirmar_apagar"]');
+
+  if (!formulario || !dialogo || !texto || !erro || !confirmar
+      || !cancelar || !campoConfirmacao) {
+    return;
+  }
+
+  let botaoOrigem = null;
+
+  document.addEventListener('submit', async (event) => {
+    if (event.target !== formulario) {
+      return;
+    }
+    if (formulario.dataset.confirmarEnvio === '1') {
+      delete formulario.dataset.confirmarEnvio;
+      return;
+    }
+
+    event.preventDefault();
+    erro.hidden = true;
+    erro.textContent = '';
+    botaoOrigem = event.submitter;
+
+    try {
+      const resposta = await fetch('/config/busca/previa', {
+        method: 'POST',
+        body: new FormData(formulario),
+        credentials: 'same-origin',
+      });
+      let dados;
+      try {
+        dados = await resposta.json();
+      } catch {
+        throw new Error('Não foi possível calcular a prévia. Tente novamente.');
+      }
+      if (!resposta.ok) {
+        throw new Error(dados.erro || 'Não foi possível calcular a prévia.');
+      }
+
+      if (!dados.total_apagar) {
+        campoConfirmacao.value = '';
+        formulario.dataset.confirmarEnvio = '1';
+        formulario.requestSubmit(botaoOrigem || undefined);
+        return;
+      }
+
+      const modalidades = dados.por_modalidade
+        .filter((item) => item.apagar > 0)
+        .map((item) => ({ quantidade: item.apagar, nome: item.nome }));
+      const descricaoModalidades = modalidades.length === 1
+        ? `de ${modalidades[0].nome}`
+        : `: ${modalidades.map((item) => `${item.quantidade} de ${item.nome}`).join('; ')}`;
+      const uf = formulario.elements.namedItem('uf').value;
+      const outrasUfs = uf
+        ? dados.por_uf
+          .filter((item) => item.uf !== uf)
+          .reduce((total, item) => total + item.apagar, 0)
+        : 0;
+      texto.textContent = `Serão apagadas ${dados.total_apagar} licitações `
+        + `${descricaoModalidades}${outrasUfs ? ` (e ${outrasUfs} de outras UFs)` : ''}. `
+        + `${dados.total_preservadas} licitações em Meus pregões serão mantidas. Continuar?`;
+      dialogo.showModal();
+    } catch (falha) {
+      erro.textContent = falha instanceof Error
+        ? falha.message
+        : 'Não foi possível calcular a prévia. Tente novamente.';
+      erro.hidden = false;
+      erro.focus();
+    }
+  });
+
+  cancelar.addEventListener('click', () => dialogo.close());
+  confirmar.addEventListener('click', () => {
+    campoConfirmacao.value = '1';
+    dialogo.close();
+    formulario.dataset.confirmarEnvio = '1';
+    formulario.requestSubmit(botaoOrigem || undefined);
+  });
+})();
+
+(() => {
   const botaoTema = document.getElementById('botaoTema');
   const html = document.documentElement;
   const CHAVE_TEMA = 'radar_tema';

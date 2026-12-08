@@ -532,6 +532,14 @@ dialog.modal section:last-child {
   overflow-y: auto;
 }
 
+.modal--confirmacao {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.modal__acoes {
+  justify-content: flex-end;
+}
+
 /* 8. Navegador de pastas */
 [hidden] {
   display: none !important;

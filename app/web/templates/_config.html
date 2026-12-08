@@ -7,7 +7,20 @@
     <button type="button" class="modal__fechar" data-fechar-modal aria-label="Fechar">×</button>
   </header>
   <div class="modal__corpo">
-    {% if aviso %}<div class="aviso aviso--{{ aviso[0] }}">{{ aviso[1] }}</div>{% endif %}
+    {% if apagadas is not none %}
+      <div class="aviso aviso--success">
+        Salvo. {{ apagadas }} licitações apagadas.{% if carregando %}
+        As novas estão carregando em segundo plano.{% endif %}
+      </div>
+      {% if compactacao_falhou %}
+        <div class="aviso aviso--warning">
+          As alterações foram salvas, mas o banco não pôde ser compactado agora.
+          Feche o programa e tente novamente mais tarde.
+        </div>
+      {% endif %}
+    {% elif aviso %}
+      <div class="aviso aviso--{{ aviso[0] }}">{{ aviso[1] }}</div>
+    {% endif %}
 
     <section>
       <h3>Telegram</h3>
@@ -85,6 +98,7 @@
     <section>
       <h3>Busca</h3>
       <form method="post" action="/config/busca" class="grade">
+        <input type="hidden" name="confirmar_apagar" value="">
         <div>
           <label for="configUf" class="rotulo">Estado</label>
           <select id="configUf" name="uf" class="campo">
@@ -147,5 +161,28 @@
       <p>Para de verificar licitações e de enviar avisos. Se os dados estão num pendrive, encerre antes de retirá-lo.</p>
       <button type="button" class="btn btn--perigo" data-acao="encerrar">Encerrar o Radar</button>
     </section>
+  </div>
+</dialog>
+
+<dialog id="modal-confirmar-apagar" class="modal modal--confirmacao"
+        aria-labelledby="titulo-confirmar-apagar"
+        aria-describedby="texto-confirmar-apagar">
+  <header class="modal__topo">
+    <h2 id="titulo-confirmar-apagar">Confirmar alteração da busca</h2>
+    <button type="button" class="modal__fechar" data-fechar-modal
+            aria-label="Cancelar">×</button>
+  </header>
+  <div class="modal__corpo">
+    <p id="texto-confirmar-apagar"></p>
+    <p id="erro-previa-apagar" class="aviso aviso--danger" role="alert"
+       tabindex="-1" hidden></p>
+    <div class="linha modal__acoes">
+      <button type="button" class="btn btn--secundario" data-cancelar-apagar>
+        Cancelar
+      </button>
+      <button type="button" class="btn btn--perigo" data-confirmar-apagar>
+        Apagar e salvar
+      </button>
+    </div>
   </div>
 </dialog>

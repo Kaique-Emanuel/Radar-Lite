@@ -8,12 +8,12 @@ from app.core import telegram as tg
 from app.core.lembretes import OFFSETS_PERMITIDOS
 from app.core import navegador_pastas
 from app.core.qr import qr_data_uri
-from fastapi import APIRouter, Form, Query, Request
-
 from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from sqlalchemy.exc import OperationalError
 
 from app.config import BANCO_PADRAO, gravar_caminho
+from app.core.busca import apagar_fora_da_busca, resumo_descarte
 from app.core.ciclo import TRAVA, carregar_base
 from app.core.modalidades import MODALIDADES, ler_modalidades
 from app.core.telegram import (
@@ -26,6 +26,7 @@ from app.core.telegram import (
 )
 from app.estado import Fabrica
 from app.storage import config_db
+from app.storage.models import Configuracao
 from app.web.rotas import UFS, modelos
 from app.versao import VERSION
 
@@ -66,6 +67,10 @@ MENSAGENS: dict[str, tuple[str, str]] = {
     "teste_falhou": ("danger", "Não consegui enviar a mensagem de teste."),
     "desconectado": ("info", "Telegram desconectado."),
     "busca_salva": ("success", "Configurações salvas."),
+    "busca_confirmar": (
+        "warning",
+        "Há licitações fora da busca atual. Confira a prévia e confirme para apagar.",
+    ),
     "lembretes_salvos": ("success", "Lembretes salvos."),
     "busca_recarga": (
         "info",
@@ -137,8 +142,17 @@ modelos.env.globals["config_atual"] = contexto_config
 modelos.env.globals["versao"] = VERSION
 
 
-def _volta(chave: str) -> RedirectResponse:
-    return RedirectResponse(f"/?abrir=config&m={chave}", status_code=303)
+def _volta(chave: str, apagadas: int | None = None,
+           carregando: bool = False,
+           compactacao_falhou: bool = False) -> RedirectResponse:
+    destino = f"/?abrir=config&m={chave}"
+    if apagadas is not None:
+        destino += f"&apagadas={apagadas}"
+    if carregando:
+        destino += "&carregando=1"
+    if compactacao_falhou:
+        destino += "&compactacao_falhou=1"
+    return RedirectResponse(destino, status_code=303)
 
 
 def _so_local(request: Request) -> None:
@@ -285,13 +299,34 @@ def pasta_padrao():
     return _volta(_mover_para(BANCO_PADRAO, True))
 
 
-@router.post("/busca")
+@router.post("/busca/previa")
+def previa_busca(
+    uf: str = Form(""),
+    modalidades: list[str] = Form([]),
+    intervalo: str = Form("2"),
+):
+    try:
+        modalidades_novas = ler_modalidades(Fabrica, ",".join(modalidades))
+    except ValueError:
+        return JSONResponse(
+            {"erro": "Selecione ao menos uma modalidade válida."}, status_code=400,
+        )
+    if (uf and uf not in UFS) or intervalo not in INTERVALOS:
+        return JSONResponse(
+            {"erro": "Estado ou intervalo inválido."}, status_code=400,
+        )
+    with Fabrica() as sessao:
+        return resumo_descarte(sessao, modalidades_novas, uf or None)
+
+
+@router.post("/busca", include_in_schema=False)
 def salvar_busca(
     request: Request,
     background_tasks: BackgroundTasks,
     uf: str = Form(""),
     modalidades: list[str] = Form([]),
     intervalo: str = Form("2"),
+    confirmar_apagar: str = Form(""),
 ):
     try:
         modalidades_novas = ler_modalidades(Fabrica, ",".join(modalidades))
@@ -300,42 +335,101 @@ def salvar_busca(
     if (uf and uf not in UFS) or intervalo not in INTERVALOS:
         return _volta("invalido")
 
-    uf_anterior = config_db.ler(Fabrica, "uf", "")
-    mudou_uf = uf != uf_anterior
-    carregadas_csv = config_db.ler(Fabrica, "carga_modalidades")
-    carga_uf = config_db.ler(Fabrica, "carga_uf")
-    if carga_uf not in (None, uf_anterior):
-        carregadas = []
-    elif carregadas_csv:
-        carregadas = ler_modalidades(Fabrica, carregadas_csv)
-    elif config_db.ler(Fabrica, "carga_feita") == "1":
-        carregadas = ler_modalidades(
-            Fabrica, config_db.ler(Fabrica, "modalidade", "6"),
-        )
-    else:
-        carregadas = []
-    if mudou_uf:
-        carregadas = []
-    modalidades_novas_csv = ",".join(str(modalidade) for modalidade in modalidades_novas)
-    modalidade_compat = str(modalidades_novas[0])
-    faltantes = [modalidade for modalidade in modalidades_novas
-                 if modalidade not in carregadas]
+    if not TRAVA.acquire(blocking=False):
+        return _volta("ocupado")
+    precisa = False
+    removidas = 0
+    compactacao_falhou = False
+    try:
+        with Fabrica() as sessao:
+            with sessao.begin():
+                resumo = resumo_descarte(
+                    sessao, modalidades_novas, uf or None,
+                )
+                if resumo["total_apagar"]:
+                    if confirmar_apagar != "1":
+                        return _volta("busca_confirmar")
+                    removidas = apagar_fora_da_busca(
+                        sessao, modalidades_novas, uf or None,
+                    )
+                item_uf = sessao.get(Configuracao, "uf")
+                uf_anterior = item_uf.valor if item_uf and item_uf.valor else ""
+                mudou_uf = uf != uf_anterior
+                item_carga_uf = sessao.get(Configuracao, "carga_uf")
+                carga_uf = item_carga_uf.valor if item_carga_uf else None
+                item_carregadas = sessao.get(Configuracao, "carga_modalidades")
+                carregadas_csv = item_carregadas.valor if item_carregadas else None
+                item_feita = sessao.get(Configuracao, "carga_feita")
 
-    config_db.gravar(Fabrica, "uf", uf)
-    config_db.gravar(Fabrica, "modalidade", modalidade_compat)
-    config_db.gravar(Fabrica, "modalidades", modalidades_novas_csv)
-    config_db.gravar(
-        Fabrica, "carga_modalidades",
-        ",".join(str(modalidade) for modalidade in carregadas) or None,
-    )
-    config_db.gravar(Fabrica, "carga_uf", uf or "")
-    config_db.gravar(Fabrica, "intervalo_horas", intervalo)
-    config_db.gravar(Fabrica, "busca_definida", "1")
+                if mudou_uf or carga_uf not in (None, uf_anterior):
+                    carregadas = []
+                elif carregadas_csv:
+                    carregadas = ler_modalidades(Fabrica, carregadas_csv)
+                elif item_feita and item_feita.valor == "1":
+                    item_legada = sessao.get(Configuracao, "modalidade")
+                    carregadas = ler_modalidades(
+                        Fabrica,
+                        item_legada.valor if item_legada and item_legada.valor else "6",
+                    )
+                else:
+                    carregadas = []
+
+                carregadas = [
+                    modalidade for modalidade in carregadas
+                    if modalidade in modalidades_novas
+                ]
+                faltantes = [
+                    modalidade for modalidade in modalidades_novas
+                    if modalidade not in carregadas
+                ]
+                precisa = (
+                    mudou_uf or bool(faltantes)
+                    or not (item_feita and item_feita.valor == "1")
+                )
+                valores = {
+                    "uf": uf,
+                    "modalidade": str(modalidades_novas[0]),
+                    "modalidades": ",".join(str(item) for item in modalidades_novas),
+                    "carga_modalidades": (
+                        ",".join(str(item) for item in carregadas) or None
+                    ),
+                    "carga_uf": uf or "",
+                    "intervalo_horas": intervalo,
+                    "busca_definida": "1",
+                }
+                if precisa:
+                    valores["carga_feita"] = None
+                for chave, valor in valores.items():
+                    item = sessao.get(Configuracao, chave)
+                    if item:
+                        item.valor = valor
+                    else:
+                        sessao.add(Configuracao(chave=chave, valor=valor))
+
+        if removidas:
+            try:
+                _vacuum(Fabrica)
+            except OperationalError:
+                log.exception("não foi possível compactar o banco após apagar licitações")
+                compactacao_falhou = True
+    finally:
+        TRAVA.release()
+
     request.app.state.reagendar()
-
-    precisa = mudou_uf or bool(faltantes) or config_db.ler(Fabrica, "carga_feita") != "1"
     if precisa:
-        config_db.gravar(Fabrica, "carga_feita", None)
         background_tasks.add_task(carregar_base, Fabrica)
-        return _volta("busca_recarga")
-    return _volta("busca_salva")
+
+    if removidas:
+        return _volta(
+            "busca_salva", apagadas=removidas, carregando=precisa,
+            compactacao_falhou=compactacao_falhou,
+        )
+    return _volta("busca_recarga" if precisa else "busca_salva")
+
+
+def _vacuum(fabrica) -> None:
+    with fabrica() as sessao:
+        engine = sessao.get_bind()
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conexao:
+        conexao.exec_driver_sql("PRAGMA busy_timeout = 30000")
+        conexao.exec_driver_sql("VACUUM")
