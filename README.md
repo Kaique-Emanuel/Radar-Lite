@@ -48,6 +48,16 @@ Na primeira busca, o Radar carrega as contratações com propostas abertas (jane
 **sem gerar avisos**, para não inundar o Telegram. Depois disso, só o que for publicado
 a partir dali dispara alerta.
 
+Para reduzir o tempo dos ciclos, o Radar guarda, por modalidade e estado, a publicação mais
+recente vista no dia atual — inclusive as que não têm prazo de encerramento e não entram no
+banco. Nos ciclos seguintes, consulta as páginas do dia da mais recente para a mais antiga e
+para quando encontra a fronteira já vista, com uma página de sobreposição para tolerar empates.
+Como o PNCP não documenta garantia de ordenação, o programa verifica os extremos e cada
+fronteira percorrida; se a ordem divergir, o total de páginas mudar ou o cursor parecer
+inconsistente, faz uma varredura completa. Dias anteriores continuam sendo varridos por inteiro;
+se o prazo de oito minutos interromper um deles, a próxima execução retoma da última página
+concluída. O modo completo pode ser forçado com a configuração `coleta_modo=completa`.
+
 Modalidades disponíveis: Pregão - Eletrônico, Dispensa, Concorrência - Eletrônica,
 Credenciamento e Inexigibilidade. Marcar mais modalidades deixa a primeira busca mais demorada.
 As oportunidades e os avisos respeitam as modalidades e o estado selecionados. Ao desmarcar
@@ -147,6 +157,7 @@ app/
 - [x] Seleção de múltiplas modalidades e carga incremental sem repetir modalidades já carregadas
 - [x] Ampliação para as cinco modalidades confirmadas na API do PNCP
 - [x] Ignorar coletas sem data de encerramento e remover uma vez os registros antigos sem participações/avisos
+- [x] Coleta incremental do dia atual com fallback completo e retomada de dias encerrados
 - [x] Testes automatizados para as regras da Fase 1
 
 ## Licença

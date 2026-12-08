@@ -2,6 +2,7 @@
 import logging
 import time
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 import httpx
 
@@ -22,6 +23,75 @@ class PrazoEsgotado(Exception):
     """O prazo máximo para uma página da coleta foi atingido."""
 
 
+@dataclass(frozen=True)
+class PaginaPublicacao:
+    numero: int
+    total: int
+    itens: list[dict]
+
+
+class LeitorPublicacoes:
+    """Leitor paginado que mantém pausa e cliente entre requisições."""
+
+    def __init__(self, modalidade: int, data: str, uf: str | None,
+                 limite_ate: float | None = None):
+        self.modalidade = modalidade
+        self.data = data
+        self.uf = uf
+        self.limite_ate = limite_ate
+        self._client: httpx.Client | None = None
+        self._pagina_anterior = 0
+        self._pausa = PAUSA
+        self._houve_429 = False
+
+    def __enter__(self):
+        self._client = httpx.Client(headers=HEADERS, timeout=30)
+        return self
+
+    def __exit__(self, *_):
+        if self._client is not None:
+            self._client.close()
+
+    def buscar(self, pagina: int) -> PaginaPublicacao:
+        if self._client is None:
+            raise RuntimeError("LeitorPublicacoes precisa estar aberto.")
+        if self._pagina_anterior:
+            if self._houve_429:
+                self._pausa = min(self._pausa * 1.5, 6.0)
+                log.info("API pediu calma; pausa agora %.1fs", self._pausa)
+            if (
+                self.limite_ate is not None
+                and time.monotonic() + self._pausa >= self.limite_ate
+            ):
+                raise PrazoEsgotado
+            time.sleep(self._pausa)
+        if self.limite_ate is not None and time.monotonic() >= self.limite_ate:
+            raise PrazoEsgotado
+
+        params = {
+            "dataInicial": self.data,
+            "dataFinal": self.data,
+            "codigoModalidadeContratacao": self.modalidade,
+            "pagina": pagina,
+            "tamanhoPagina": TAMANHO_PAGINA,
+        }
+        if self.uf:
+            params["uf"] = self.uf
+        dados, self._houve_429 = _get(
+            self._client, "/contratacoes/publicacao", params, self.limite_ate,
+        )
+        self._pagina_anterior = pagina
+        total = int(dados.get("totalPaginas", 0))
+        log.info("página %d/%d", pagina, total)
+        return PaginaPublicacao(pagina, total, dados["data"])
+
+
+def abrir_publicacoes(modalidade: int, data: str, uf: str | None = None,
+                      limite_ate: float | None = None) -> LeitorPublicacoes:
+    """Abre um leitor para páginas de um único dia, modalidade e UF."""
+    return LeitorPublicacoes(modalidade, data, uf, limite_ate)
+
+
 def _espera_429(resposta: httpx.Response, tentativa: int) -> float:
     """Tempo de espera após 'Too Many Requests': usa o Retry-After, se houver."""
     aviso = resposta.headers.get("Retry-After", "")
@@ -30,9 +100,12 @@ def _espera_429(resposta: httpx.Response, tentativa: int) -> float:
     return min(5 * 2 ** tentativa, 30)
 
 
-def _get(client: httpx.Client, caminho: str, params: dict) -> tuple[dict, bool]:
+def _get(client: httpx.Client, caminho: str, params: dict,
+         limite_ate: float | None = None) -> tuple[dict, bool]:
     houve_429 = False
     for tentativa in range(TENTATIVAS):
+        if limite_ate is not None and time.monotonic() >= limite_ate:
+            raise PrazoEsgotado
         espera = 2 ** tentativa  # espera padrão: 1s, 2s, 4s...
         try:
             r = client.get(f"{BASE_URL}{caminho}", params=params)
@@ -51,6 +124,8 @@ def _get(client: httpx.Client, caminho: str, params: dict) -> tuple[dict, bool]:
             log.warning("tentativa %d/%d falhou: %s, aguardando %.0fs",
                         tentativa + 1, TENTATIVAS, type(erro).__name__, espera)
         if tentativa + 1 < TENTATIVAS:
+            if limite_ate is not None and time.monotonic() + espera >= limite_ate:
+                raise PrazoEsgotado
             time.sleep(espera)
     raise PNCPError(f"Falha ao consultar {caminho} com {params}")
 
@@ -66,6 +141,7 @@ def _paginar(caminho: str, params: dict, limite_ate: float | None = None,
             dados, houve_429 = _get(
                 client, caminho,
                 {**params, "pagina": pagina, "tamanhoPagina": TAMANHO_PAGINA},
+                limite_ate,
             )
             total = dados.get("totalPaginas", 0)
             log.info("página %d/%d", pagina, total)
@@ -78,6 +154,8 @@ def _paginar(caminho: str, params: dict, limite_ate: float | None = None,
             if houve_429:
                 pausa = min(pausa * 1.5, 6.0)
                 log.info("API pediu calma; pausa agora %.1fs", pausa)
+            if limite_ate is not None and time.monotonic() + pausa >= limite_ate:
+                raise PrazoEsgotado
             time.sleep(pausa)
 
 
