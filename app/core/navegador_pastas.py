@@ -1,8 +1,12 @@
 import ctypes
+import errno
+import logging
 import os
 import string
 from getpass import getuser
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 
 def atalhos() -> list[dict]:
@@ -131,6 +135,11 @@ def criar_pasta(pai: str, nome: str) -> str:
         destino.mkdir(exist_ok=False)
     except FileExistsError:
         raise ValueError("Já existe uma pasta com esse nome.") from None
-    except OSError:
-        raise ValueError("Não consegui criar a pasta.") from None
+    except PermissionError as erro:
+        log.exception("sem permissão para criar pasta %s", destino)
+        raise ValueError("Sem permissão para criar pasta aqui.") from erro
+    except OSError as erro:
+        log.exception("falha ao criar pasta %s", destino)
+        detalhe = erro.strerror or errno.errorcode.get(erro.errno, "erro desconhecido")
+        raise ValueError(f"Não consegui criar a pasta: {detalhe}") from erro
     return str(destino)

@@ -40,9 +40,10 @@
       <div class="painel-pastas__rodape">
         <div class="linha painel-pastas__nova-pasta">
           <input id="nomeNovaPasta" class="campo-gnome" placeholder="Nome da nova pasta" aria-label="Nome da nova pasta">
-          <button id="criarPasta" type="button" class="btn-gnome btn-gnome--escuro">Criar pasta</button>
+          <button id="criarPasta" type="button" class="btn-gnome btn-gnome--escuro"
+                  aria-describedby="semPermissaoPasta" title="Esta pasta é somente leitura." disabled>Criar pasta</button>
         </div>
-        <small id="semPermissaoPasta" class="texto-pequeno texto-aviso" hidden>Sem permissão de escrita nesta pasta</small>
+        <small id="semPermissaoPasta" class="texto-pequeno texto-aviso" hidden>Esta pasta é somente leitura.</small>
       </div>
     </div>
   </div>

@@ -11,6 +11,7 @@
   const listaPastas = document.getElementById('listaPastas');
   const erroPastas = document.getElementById('erroPastas');
   const escolherPasta = document.getElementById('escolherPasta');
+  const criarPasta = document.getElementById('criarPasta');
   const semPermissaoPasta = document.getElementById('semPermissaoPasta');
   const nomeNovaPasta = document.getElementById('nomeNovaPasta');
   let atalhosCarregados = false;
@@ -65,6 +66,8 @@
       }
       conteudoNavegacao.hidden = false;
       escolherPasta.disabled = !dados.gravavel;
+      criarPasta.disabled = !dados.gravavel;
+      criarPasta.title = dados.gravavel ? '' : 'Esta pasta é somente leitura.';
       semPermissaoPasta.hidden = dados.gravavel;
     } catch (erro) {
       mostrarErro('Não foi possível abrir esta pasta.');
@@ -149,15 +152,36 @@
       if (!pastaAtual) {
         return;
       }
+      if (!nomeNovaPasta.value.trim()) {
+        mostrarErro('Digite um nome para a nova pasta.');
+        nomeNovaPasta.focus();
+        return;
+      }
       limparErro();
       const dados = new FormData();
       dados.set('pai', pastaAtual);
       dados.set('nome', nomeNovaPasta.value);
       try {
         const resposta = await fetch('/config/pastas/criar', { method: 'POST', body: dados });
-        const resultado = await resposta.json();
+        let resultado = {};
+        try {
+          const json = await resposta.json();
+          resultado = json && typeof json === 'object' ? json : {};
+        } catch {
+          resultado = {};
+        }
         if (!resposta.ok) {
-          mostrarErro(resultado.erro || 'Não foi possível criar a pasta.');
+          const mensagensPorStatus = {
+            403: 'Acesso permitido apenas neste computador.',
+            422: 'Confira o nome e a pasta e tente novamente.',
+            500: 'Ocorreu um erro ao criar a pasta. Tente novamente.',
+          };
+          mostrarErro(
+            resposta.status === 403
+              ? mensagensPorStatus[403]
+              : resultado.erro || mensagensPorStatus[resposta.status]
+                || `Não foi possível criar a pasta (erro ${resposta.status}).`,
+          );
           return;
         }
         nomeNovaPasta.value = '';

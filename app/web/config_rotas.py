@@ -187,7 +187,7 @@ def pastas_listar(request: Request, caminho: str):
 
 
 @router.post("/pastas/criar")
-def pastas_criar(request: Request, pai: str = Form(...), nome: str = Form(...)):
+def pastas_criar(request: Request, pai: str = Form(...), nome: str = Form("")):
     _so_local(request)
     try:
         return {"caminho": navegador_pastas.criar_pasta(pai, nome)}
