@@ -951,6 +951,46 @@ dialog.modal section .linha:has([action*="/config/telegram/verificar"]) {
   }
 }
 
+dialog.modal--nova-pasta {
+  width: min(440px, calc(100vw - 32px));
+  height: fit-content;
+  max-height: min(90vh, 560px);
+  overflow: hidden;
+}
+
+.modal--nova-pasta .modal__corpo {
+  max-height: calc(min(90vh, 560px) - 72px);
+}
+
+#modalNovaPasta form {
+  display: grid;
+  gap: 8px;
+}
+
+#modalNovaPasta .campo-gnome {
+  width: 100%;
+}
+
+#modalNovaPasta .nova-pasta__acoes {
+  margin: 8px 0 0;
+  justify-content: flex-end;
+}
+
+#modalNovaPasta .nova-pasta__acoes button:focus-visible {
+  outline: 3px solid var(--cor-primaria);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  dialog.modal--nova-pasta {
+    width: calc(100vw - 32px);
+    height: fit-content;
+    max-height: min(90vh, 560px);
+    margin: auto;
+    border-radius: var(--raio);
+  }
+}
+
 /* Transições suaves para dar dinamismo sem exageros */
 .btn,
 .campo,

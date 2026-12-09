@@ -13,10 +13,27 @@
   const escolherPasta = document.getElementById('escolherPasta');
   const criarPasta = document.getElementById('criarPasta');
   const semPermissaoPasta = document.getElementById('semPermissaoPasta');
+  const modalNovaPasta = document.getElementById('modalNovaPasta');
+  const caminhoNovaPasta = document.getElementById('caminhoNovaPasta');
+  const formNovaPasta = document.getElementById('formNovaPasta');
   const nomeNovaPasta = document.getElementById('nomeNovaPasta');
+  const erroNovaPasta = document.getElementById('erroNovaPasta');
+  const cancelarNovaPasta = document.getElementById('cancelarNovaPasta');
+  const confirmarNovaPasta = document.getElementById('confirmarNovaPasta');
   let atalhosCarregados = false;
   let pastaAtual = null;
   let pastaPai = null;
+  let pastaGravavel = false;
+
+  function atualizarAcoesPasta(gravavel) {
+    pastaGravavel = Boolean(gravavel);
+    escolherPasta.disabled = !pastaAtual || !pastaGravavel;
+    criarPasta.disabled = !pastaAtual || !pastaGravavel;
+    criarPasta.title = !pastaGravavel
+      ? 'Esta pasta é somente leitura.'
+      : '';
+    semPermissaoPasta.hidden = pastaGravavel;
+  }
 
   function mostrarErro(texto) {
     erroPastas.textContent = texto;
@@ -53,6 +70,7 @@
 
       pastaAtual = dados.caminho;
       pastaPai = dados.pai;
+      atualizarAcoesPasta(dados.gravavel);
       caminhoAtual.textContent = dados.caminho;
       listaPastas.replaceChildren();
       for (const nome of dados.pastas) {
@@ -65,10 +83,6 @@
         listaPastas.appendChild(item);
       }
       conteudoNavegacao.hidden = false;
-      escolherPasta.disabled = !dados.gravavel;
-      criarPasta.disabled = !dados.gravavel;
-      criarPasta.title = dados.gravavel ? '' : 'Esta pasta é somente leitura.';
-      semPermissaoPasta.hidden = dados.gravavel;
     } catch (erro) {
       mostrarErro('Não foi possível abrir esta pasta.');
     }
@@ -140,6 +154,8 @@
         await carregarPasta(pastaPai);
       } else {
         pastaAtual = null;
+        pastaGravavel = false;
+        atualizarAcoesPasta(false);
         conteudoNavegacao.hidden = true;
         limparErro();
       }
@@ -149,45 +165,109 @@
         painel.hidden = true;
       }
     } else if (botao.id === 'criarPasta') {
-      if (!pastaAtual) {
+      if (!pastaAtual || !pastaGravavel || !modalNovaPasta) {
         return;
       }
-      if (!nomeNovaPasta.value.trim()) {
-        mostrarErro('Digite um nome para a nova pasta.');
-        nomeNovaPasta.focus();
-        return;
-      }
-      limparErro();
+      caminhoNovaPasta.textContent = pastaAtual;
+      nomeNovaPasta.value = '';
+      erroNovaPasta.textContent = '';
+      erroNovaPasta.hidden = true;
+      modalNovaPasta.showModal();
+      nomeNovaPasta.focus();
+    }
+  });
+
+  modalNovaPasta?.addEventListener('close', () => criarPasta.focus());
+  modalNovaPasta?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      modalNovaPasta.close();
+    }
+  });
+  cancelarNovaPasta?.addEventListener('click', () => modalNovaPasta.close());
+
+  formNovaPasta?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const nome = nomeNovaPasta.value.trim();
+    let erro = '';
+    if (!nome) {
+      erro = 'Digite um nome para a pasta.';
+    } else if (/[\\/:"*?<>|]/.test(nome)) {
+      erro = 'O nome não pode conter / \\ : * ? " < > |';
+    } else if (nome === '.' || nome === '..') {
+      erro = 'Nome inválido.';
+    }
+
+    if (erro) {
+      erroNovaPasta.textContent = erro;
+      erroNovaPasta.hidden = false;
+      nomeNovaPasta.focus();
+      return;
+    }
+
+    if (!pastaAtual || !pastaGravavel) {
+      erroNovaPasta.textContent = 'Esta pasta é somente leitura.';
+      erroNovaPasta.hidden = false;
+      return;
+    }
+
+    erroNovaPasta.textContent = '';
+    erroNovaPasta.hidden = true;
+    cancelarNovaPasta.disabled = true;
+    confirmarNovaPasta.disabled = true;
+    confirmarNovaPasta.textContent = 'Criando...';
+
+    try {
       const dados = new FormData();
       dados.set('pai', pastaAtual);
-      dados.set('nome', nomeNovaPasta.value);
+      dados.set('nome', nome);
+      const resposta = await fetch('/config/pastas/criar', {
+        method: 'POST',
+        body: dados,
+        credentials: 'same-origin',
+      });
+      let resultado = {};
       try {
-        const resposta = await fetch('/config/pastas/criar', { method: 'POST', body: dados });
-        let resultado = {};
-        try {
-          const json = await resposta.json();
-          resultado = json && typeof json === 'object' ? json : {};
-        } catch {
-          resultado = {};
+        const json = await resposta.json();
+        if (json && typeof json === 'object') {
+          resultado = json;
         }
-        if (!resposta.ok) {
-          const mensagensPorStatus = {
-            403: 'Acesso permitido apenas neste computador.',
-            422: 'Confira o nome e a pasta e tente novamente.',
-            500: 'Ocorreu um erro ao criar a pasta. Tente novamente.',
-          };
-          mostrarErro(
-            resposta.status === 403
-              ? mensagensPorStatus[403]
-              : resultado.erro || mensagensPorStatus[resposta.status]
-                || `Não foi possível criar a pasta (erro ${resposta.status}).`,
-          );
-          return;
+      } catch (falhaJson) {
+        if (resposta.ok) {
+          throw new Error('O Radar respondeu com dados inválidos ao criar a pasta.');
         }
-        nomeNovaPasta.value = '';
-        await carregarPasta(resultado.caminho);
-      } catch (erro) {
-        mostrarErro('Não foi possível criar a pasta.');
+      }
+
+      if (!resposta.ok) {
+        const mensagensPorStatus = {
+          403: 'Acesso permitido apenas neste computador.',
+          422: 'Dados inválidos.',
+          500: 'Erro inesperado ao criar a pasta.',
+        };
+        throw new Error(
+          resultado.erro || mensagensPorStatus[resposta.status]
+            || `Não foi possível criar a pasta (erro ${resposta.status}).`,
+        );
+      }
+      if (typeof resultado.caminho !== 'string' || !resultado.caminho) {
+        throw new Error('O Radar não informou onde a pasta foi criada.');
+      }
+
+      modalNovaPasta.close();
+      nomeNovaPasta.value = '';
+      await carregarPasta(resultado.caminho);
+    } catch (falha) {
+      console.error('Falha ao criar pasta:', falha);
+      erroNovaPasta.textContent = falha instanceof Error
+        ? falha.message
+        : 'Não foi possível criar a pasta.';
+      erroNovaPasta.hidden = false;
+    } finally {
+      if (modalNovaPasta.open) {
+        cancelarNovaPasta.disabled = false;
+        confirmarNovaPasta.disabled = false;
+        confirmarNovaPasta.textContent = 'Criar';
       }
     }
   });
