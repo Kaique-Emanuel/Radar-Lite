@@ -11,3 +11,4 @@ build/
 dist/
 *.zip
 config.json
+logs/
