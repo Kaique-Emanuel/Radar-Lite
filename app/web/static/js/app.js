@@ -261,7 +261,7 @@
     } else {
       html.removeAttribute('data-tema');
       if (botaoTema) {
-        botaoTema.textContent = '☀️ Tema branco';
+        botaoTema.textContent = '☀️ Tema claro';
         botaoTema.setAttribute('aria-pressed', 'false');
       }
     }

@@ -1503,3 +1503,13 @@ dialog.modal--cadastro {
     flex: 1 1 100%;
   }
 }
+
+/* Meus pregões: diálogo mais largo para a tabela não espremer as colunas */
+dialog#modal-pregoes {
+  width: min(70rem, calc(100% - 2rem));
+  max-width: none;
+}
+#modal-pregoes .tabela th:nth-child(1),
+#modal-pregoes .tabela td:nth-child(1) { min-width: 18rem; }
+#modal-pregoes .tabela th:nth-child(2),
+#modal-pregoes .tabela td:nth-child(2) { min-width: 13rem; }

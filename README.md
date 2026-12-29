@@ -23,6 +23,7 @@ Pensado para quem acompanha pregões e não quer ficar abrindo portais várias v
 - **Atualizar agora:** botão que roda a verificação na hora.
 - **Dados onde você quiser:** a pasta do banco é escolhida na interface, inclusive num
   pendrive, com opção de mover os dados existentes.
+- **Aviso de versão nova:** o Radar consulta o GitHub e mostra o link para baixar.
 - **Tema claro e escuro.**
 - **Limpeza automática:** licitações encerradas são apagadas, exceto as que já geraram aviso
   ou que estão em "Meus pregões".
@@ -85,7 +86,7 @@ apagar as licitações que saíram da busca; as de **Meus pregões** são preser
 ## Stack
 
 Python 3.12 · FastAPI · Uvicorn · SQLAlchemy (SQLite) · APScheduler · httpx · Jinja2 ·
-HTML, CSS e JavaScript puros (sem framework) · PyInstaller (empacotamento para Windows)
+HTML, CSS e JavaScript puros (sem framework) · PyInstaller (empacotamento para Windows e Linux)
 
 ## Instalação
 
@@ -169,8 +170,8 @@ app/
 - O servidor atende só em `localhost`: requisições com `Host` diferente são recusadas, e
   requisições que alteram dados exigem `Origin`/`Referer` da própria aplicação (proteção
   contra CSRF).
-- Nada é enviado a terceiros além das consultas à API pública do PNCP e das mensagens ao
-  seu bot no Telegram.
+- Nada é enviado a terceiros além das consultas à API pública do PNCP, da verificação de
+  versão no GitHub e das mensagens ao seu bot no Telegram.
 - **Atenção:** o token do bot fica guardado em texto puro no arquivo do banco SQLite.
   Trate esse arquivo como sensível e, se ele vazar, revogue o token com `/revoke` no BotFather.
 
@@ -196,8 +197,9 @@ app/
 - [x] Ampliação para as cinco modalidades confirmadas na API do PNCP
 - [x] Ignorar coletas sem data de encerramento e remover uma vez os registros antigos sem participações/avisos
 - [x] Coleta incremental do dia atual com fallback completo e retomada de dias encerrados
-- [x] Testes automatizados para as regras da Fase 1
+- [x] Aviso de nova versão disponível
+- [x] Testes automatizados (pytest)
 
 ## Licença
 
-Copyright © 2026 Kaique. Todos os direitos reservados. Veja o arquivo `LICENSE`.
+Copyright © 2026 Kaique Emanuel Silva. Todos os direitos reservados. Veja o arquivo `LICENSE`.
