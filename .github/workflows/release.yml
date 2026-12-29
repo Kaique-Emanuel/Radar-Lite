@@ -1,0 +1,56 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            nome: Radar-Windows
+            formato: zip
+            arquivo: Radar-Windows.zip
+          - os: ubuntu-22.04   # versão mais antiga, roda em mais distros
+            nome: Radar-Linux
+            formato: gztar     # tar.gz mantém a permissão de execução
+            arquivo: Radar-Linux.tar.gz
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt -r requirements-build.txt
+      - run: python -m pytest -q
+      - name: Conferir tag e versão
+        run: test "v$(python -c 'from app.versao import VERSION; print(VERSION, end="")')" = "$GITHUB_REF_NAME"
+      - run: pyinstaller radar.spec --noconfirm
+      - name: Compactar e calcular o SHA-256
+        run: |
+          python -c "import shutil; shutil.make_archive('${{ matrix.nome }}', '${{ matrix.formato }}', 'dist/Radar')"
+          sha256sum ${{ matrix.arquivo }} > ${{ matrix.arquivo }}.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.nome }}
+          path: ${{ matrix.arquivo }}*
+
+  publicar:
+    needs: build   # só publica se os dois passarem
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" Radar-* --generate-notes

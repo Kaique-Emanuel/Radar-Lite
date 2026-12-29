@@ -7,6 +7,8 @@ com as palavras que você cadastrou.
 
 Pensado para quem acompanha pregões e não quer ficar abrindo portais várias vezes ao dia.
 
+**[⬇ Windows](https://github.com/Kaique-Emanuel/Radar-Lite/releases/latest/download/Radar-Windows.zip)** · **[⬇ Linux](https://github.com/Kaique-Emanuel/Radar-Lite/releases/latest/download/Radar-Linux.tar.gz)**
+
 ![Tela principal](docs/img/principal-escuro.png)
 
 ## O que faz
@@ -85,11 +87,28 @@ apagar as licitações que saíram da busca; as de **Meus pregões** são preser
 Python 3.12 · FastAPI · Uvicorn · SQLAlchemy (SQLite) · APScheduler · httpx · Jinja2 ·
 HTML, CSS e JavaScript puros (sem framework) · PyInstaller (empacotamento para Windows)
 
-## Executando a partir do código-fonte
+## Instalação
 
-O Radar Lite ainda não tem versão pronta para baixar, então por enquanto a execução é
-pelo código-fonte. Quando as Releases com atualização automática forem publicadas, esta
-seção passa a ser só para quem quiser desenvolver.
+Não precisa instalar Python.
+
+**Windows:** baixe o `Radar-Windows.zip`, extraia **todo** o conteúdo numa pasta e abra o
+`Radar.exe`. Como o programa não tem assinatura digital, o SmartScreen pode mostrar um aviso.
+
+**Linux:** baixe o `Radar-Linux.tar.gz` e, no terminal, na pasta do download:
+
+```bash
+mkdir radar
+tar -xzf Radar-Linux.tar.gz -C radar
+./radar/Radar
+```
+
+O navegador abre em `http://localhost:8765`. Para fechar, use **Encerrar o Radar** nas
+Configurações (no Windows, também pelo ícone na bandeja).
+
+Guarde o programa numa pasta em que você possa gravar: os dados ficam junto dele, a não ser
+que você escolha outra pasta nas Configurações.
+
+## Executando a partir do código-fonte
 
 Requisitos: Python 3.12 e Git.
 
@@ -135,7 +154,7 @@ modalidade carrega apenas os dados que ainda não foram carregados para o estado
 ## Estrutura
 
 ```
-radar.py                ponto de entrada (servidor local, ícone na bandeja)
+radar.py                ponto de entrada (servidor local, bandeja no Windows)
 radar.spec              configuração do PyInstaller
 app/
   main.py               aplicação FastAPI e agendador
@@ -159,7 +178,8 @@ app/
 
 - Roda localmente: só verifica licitações enquanto o computador está ligado e o programa aberto.
 - A atualização automática ainda não está disponível.
-- O empacotamento para `.exe` está configurado (`radar.spec`), mas ainda não há release publicada.
+- Há versões prontas para Windows e Linux; não há versão para macOS.
+- No Linux não há ícone na bandeja.
 
 ## Em desenvolvimento
 
@@ -168,7 +188,8 @@ app/
   preservando "Meus pregões"
 - [x] Barra de progresso na busca, com quantidade coletada e tempo estimado
 - [x] Retomada por página e novas tentativas automáticas para a carga inicial
-- [ ] Releases no GitHub e atualização automática do programa
+- [x] Releases no GitHub para Windows e Linux
+- [ ] Atualização automática do programa
 - [x] Versão exibida na interface e endpoint de saúde
 - [x] Migrações versionadas e backup do banco antes de atualizar o schema
 - [x] Seleção de múltiplas modalidades e carga incremental sem repetir modalidades já carregadas
@@ -179,4 +200,4 @@ app/
 
 ## Licença
 
-MIT. Veja o arquivo `LICENSE`.
+Copyright © 2026 Kaique. Todos os direitos reservados. Veja o arquivo `LICENSE`.

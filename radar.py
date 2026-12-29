@@ -7,6 +7,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+import sys
 
 from app.sistema import caixa, configurar_logs, icone_imagem
 
@@ -89,7 +90,7 @@ def main() -> None:
         if os.getenv("RADAR_SEM_NAVEGADOR") is None:
             webbrowser.open(URL)
 
-        if os.getenv("RADAR_SEM_BANDEJA") is None:
+        if sys.platform != "linux" and os.getenv("RADAR_SEM_BANDEJA") is None:
             try:
                 import pystray
             except Exception:
