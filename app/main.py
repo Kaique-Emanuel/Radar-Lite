@@ -18,6 +18,7 @@ from app.web.ciclo_rotas import router as ciclo_router
 from app.web.participacoes_rotas import router as participacoes_router
 from app.web.sistema_rotas import router as sistema_router
 from app.web.rotas import router
+from app.core import atualizacao
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # a URL do Telegram contém o token
@@ -171,6 +172,10 @@ async def ciclo_de_vida(app: FastAPI):
                 rodar_ciclo, "date", run_date=datetime.now() + timedelta(seconds=60),
                 id="inicial", max_instances=1, replace_existing=True,
             )
+    agendador.add_job(
+        atualizacao.verificar, "interval", hours=6, id="atualizacao",
+        next_run_time=datetime.now(), replace_existing=True,
+    )
     yield
     agendador.shutdown(wait=False)
 

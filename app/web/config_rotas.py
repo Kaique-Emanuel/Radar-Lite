@@ -3,6 +3,7 @@ import re
 import sqlite3
 import tempfile
 from pathlib import Path
+from app.core import atualizacao
 
 from app.core import telegram as tg
 from app.core.lembretes import OFFSETS_PERMITIDOS
@@ -150,6 +151,8 @@ def contexto_config() -> dict:
 
 modelos.env.globals["config_atual"] = contexto_config
 modelos.env.globals["versao"] = VERSION
+modelos.env.globals["nova_versao"] = atualizacao.nova_versao
+modelos.env.globals["link_atualizacao"] = atualizacao.LINK
 
 
 def _volta(chave: str, apagadas: int | None = None,

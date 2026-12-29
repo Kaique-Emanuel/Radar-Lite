@@ -13,6 +13,13 @@
     {% include "_navbar.html" %}
   </header>
   <main class="conteudo">
+    {% set nova = nova_versao() %}
+    {% if nova %}
+      <div class="aviso aviso--warning">
+        Versão {{ nova }} disponível. <a href="{{ link_atualizacao }}">Baixar atualização</a>.
+        Depois encerre o Radar e extraia o arquivo por cima da pasta atual, para manter seus dados.
+      </div>
+    {% endif %}
     {% block conteudo %}{% endblock %}
   </main>
   {% block modais %}{% endblock %}
