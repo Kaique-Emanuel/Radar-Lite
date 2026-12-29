@@ -190,7 +190,6 @@ app/
 - [x] Barra de progresso na busca, com quantidade coletada e tempo estimado
 - [x] Retomada por página e novas tentativas automáticas para a carga inicial
 - [x] Releases no GitHub para Windows e Linux
-- [ ] Atualização automática do programa
 - [x] Versão exibida na interface e endpoint de saúde
 - [x] Migrações versionadas e backup do banco antes de atualizar o schema
 - [x] Seleção de múltiplas modalidades e carga incremental sem repetir modalidades já carregadas
