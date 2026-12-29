@@ -12,3 +12,4 @@ dist/
 *.zip
 config.json
 logs/
+.vscode/
